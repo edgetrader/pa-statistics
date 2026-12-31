@@ -107,8 +107,7 @@ tbody th { font-weight: 400; }
 .bad { background: var(--bad); }
 .average::before { content: "! "; font-weight: 800; }
 .bad::before { content: "✕ "; font-weight: 800; }
-.key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: space-between;
-  gap: 8px 20px; font-size: 16px; }
+.key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 48px; font-size: 16px; }
 .key li { display: flex; align-items: center; gap: 10px; }
 .key i { flex: none; width: 40px; height: 26px; border-radius: 6px; text-align: center; font-style: normal; line-height: 26px; }
 .tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px;
@@ -511,9 +510,9 @@ const icon = (name, size) =>
 const chip = ({ text: value, status, tip }, cls = "") =>
   `<span class="chip ${status} ${cls}" data-tip="${esc(`${STATUS[status]}${tip ? `. Workbook: ${tip}` : ""}`)}">${esc(value)}</span>`;
 const STATUS = {
-  good: "Good – meets requirement",
-  average: "Average – follow-up / clarification required",
-  bad: "Bad – significant issue / action required",
+  good: "Meets requirement",
+  average: "Follow-up / clarification required",
+  bad: "Significant issue / action required",
 };
 
 function change({ values: [before, now], riseIsGood }) {
@@ -566,7 +565,7 @@ function render(stats) {
     <section class="panel"><h2>${icon("award", 40)}Data Quality</h2><div class="body">
       ${block("Data Files", "Data File / Template Received", "document", filesTable(stats.quality))}
       ${block("Data Items", "Data Items used by Clients", "layers", clientItemsTable(stats.clientItems))}
-      <ul class="key">${Object.entries(STATUS).map(([status, meaning]) => `<li><i class="${status}"></i>${meaning}</li>`).join("")}</ul>
+      <ul class="key">${["good", "average"].map((status) => `<li><i class="${status}"></i>${STATUS[status]}</li>`).join("")}</ul>
     </div></section></div>`;
 
   // Use the official logo when logo.png sits beside this page; otherwise keep the text.
