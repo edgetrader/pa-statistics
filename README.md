@@ -4,20 +4,15 @@ A local web page showing private assets data request statistics, driven by one E
 
 ## Open the dashboard
 
-Double-click **`Open Dashboard.command`** (macOS). It opens the page showing the default file, `data/pa_statistics.xlsx`. After changing the workbook, save it and double-click the launcher again.
+Double-click **`Open Dashboard.command`** (macOS). The page always shows one file, `data/pa_statistics.xlsx`. After changing the workbook, save it and double-click the launcher again.
 
 Browsers do not let a page opened from a folder read an Excel file by itself, so the launcher first saves a copy the page can read, `data/pa_statistics.js` (local only). Opening `dashboard.html` directly shows the last copy; the top left of the page says when that workbook was saved.
 
-On the page:
-
-- **Use default file** returns to the default file.
-- **Choose another file** opens any other workbook, or drop one on the page. In Chrome and Edge, saved changes to a chosen file appear within a few seconds. To follow the default workbook live as well, choose it this way.
-
-If the page is opened from a web address, the default file is read directly and the launcher is not needed.
+If the page is opened from a web address, it reads the workbook directly and the launcher is not needed.
 
 The page is one self-contained file. It works offline, and its security policy allows requests only to the site it was opened from, so it cannot send figures anywhere else.
 
-To try the page without your own data, choose `sample/sample_statistics.xlsx`. Its names and figures are invented. To start your own file, copy it to `data/pa_statistics.xlsx`; only that workbook is committed from `data/`, everything else there is ignored.
+`sample/sample_statistics.xlsx` has the same layout with invented names and figures. To try it or start a new file, copy it to `data/pa_statistics.xlsx`, keeping a backup of any file already there. Only that workbook is committed from `data/`, everything else there is ignored.
 
 ## Fit to screen
 
@@ -29,7 +24,7 @@ The page reads a sheet named `Statistics`, laid out like the pivot tables in the
 
 **A. Paste into the data file.** In the source workbook, choose Data > Refresh All, set the report date, select the whole `Statistics` sheet and copy it. In `data/pa_statistics.xlsx`, select cell A1 of `Statistics`, choose Paste Special > Values, and save.
 
-**B. Open the source workbook directly.** Copy the `Settings` and `Notes` sheets into it once, then choose that workbook on the page. After that, refresh the pivot tables and save. A workbook encrypted by its sensitivity label cannot be read; use method A for that.
+**B. Use a copy of the source workbook.** Copy the `Settings` and `Notes` sheets into the source workbook once. After that, refresh the pivot tables, save, and put a copy in `data/` named `pa_statistics.xlsx`. A workbook encrypted by its sensitivity label cannot be read; use method A for that.
 
 | Block on `Statistics` | Used for |
 |---|---|
@@ -44,7 +39,7 @@ Blocks are found by their headings, so they can move, but keep the heading text.
 
 `Settings` holds the organisation name, title, bar scale, darker bars and requestor order. `Notes` holds the text. Change these only when the wording or requestors change. Without a `Settings` sheet the page shows a placeholder organisation, "Example Asset Management". Keep real names in the workbook, not in `dashboard.html`.
 
-**Checks.** Figures are never adjusted. If totals disagree, for example because one pivot table was not refreshed, a **figure check** button appears above the report (not in full screen or print). If a value is missing or invalid, the page names the cell and keeps the last valid figures.
+**Checks.** Figures are never adjusted. If totals disagree, for example because one pivot table was not refreshed, a **figure check** button appears above the report (not in full screen or print). If a value is missing or invalid, the page names the cell and shows no figures until it is fixed.
 
 ## Logo and printing
 
