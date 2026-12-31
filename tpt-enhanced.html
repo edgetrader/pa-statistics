@@ -148,26 +148,32 @@ tbody th { font-weight: 400; }
 .meter .bad { background: var(--red-80); box-shadow: none; }
 .meter i::before { content: none; }
 
-/* View 2: the list. Each data type is one block, named and summed up in its first column. */
+/* View 2: the list. A heading row per data type carries its totals, under the columns they belong to. */
 .items { flex: 1; }
+#view-items .body { padding: 8px 22px; }
+/* Slightly shorter tiles leave the list its room. */
+#view-items .tile { padding: 7px 18px 8px; }
+#view-items .figure { font-size: 34px; }
+#view-items .tiles { margin-bottom: 14px; }
 .list { height: 100%; font-size: 17px; }
-.list th, .list td { height: 26px; padding: 1px 14px; line-height: 1.15; }
-.list thead th { height: 36px; font-size: 16px; }
-.list thead th:nth-child(1) { width: 11.5%; }
-.list thead th:nth-child(2) { width: 25%; }
-.list thead th:nth-child(3) { width: 7.5%; }
-.list thead th:nth-child(4) { width: 12%; }
-.list tbody tr:last-child > * { border-bottom: 2px solid var(--silver); }
-.list tbody:last-child > tr:last-child > * { border-bottom: 0; }
-.list .group { background: var(--type-tint); box-shadow: inset 5px 0 var(--type); border-bottom: 2px solid #fff;
-  padding: 5px 8px 5px 18px; vertical-align: top; text-align: left; font-size: 14.5px; line-height: 1.25; }
-.list .group .label { gap: 10px; font-size: 18px; font-weight: 600; padding-bottom: 3px; }
+.list th, .list td { height: 24px; padding: 1px 14px; line-height: 1.15; }
+.list thead th { height: 34px; font-size: 16px; }
+.list thead th:nth-child(1) { width: 25.5%; }
+.list thead th:nth-child(2) { width: 7.5%; }
+.list thead th:nth-child(3) { width: 11.5%; }
+.list tbody .name { padding-left: 50px; }
+.list tbody tr:last-child > * { border-bottom: 0; }
+.list .group > * { height: 28px; border-bottom: 0; background: var(--type-tint); font-size: 16px; }
+.list .group .name { padding-left: 16px; box-shadow: inset 5px 0 var(--type); }
+.list .group td.name { padding-left: 26px; box-shadow: none; }
+.list .group .label { font-size: 17px; font-weight: 600; }
+.list .group .label .note { font-weight: 400; }
 /* The legend sits in the heading of the column it explains. */
 .withkey { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 20px; }
 .withkey .key { padding: 0; gap: 4px 20px; font-size: 14px; font-weight: 400; }
 .withkey .key i { width: 26px; height: 18px; line-height: 18px; }
-.list .chip { padding: 2px 12px; line-height: 1.15; }
-.list .chip.wording { font-size: 15.5px; text-align: left; white-space: pre-line; }
+.list .chip { padding: 1px 12px; line-height: 1.15; }
+.list .chip.wording { font-size: 15px; text-align: left; white-space: pre-line; }
 .muted { color: var(--ink-soft); }
 .date { --type: var(--red); --type-tint: var(--red-20); --type-ink: var(--red); }
 .numerical { --type: var(--purple); --type-tint: var(--purple-20); --type-ink: var(--purple); }
@@ -792,12 +798,13 @@ function meter({ text: value, status }, amount) {
 }
 
 function listTable({ types, clientItems }) {
-  const group = ({ name, rows }) => `<th scope="rowgroup" rowspan="${rows.length}" class="group">
-    <span class="label">${icon(typeIcon(name), 24)}${esc(name)} (${rows.length})</span>
-    ${percent(rows.length / clientItems.length)} of items<br>${countGood(rows, "completeness")} complete<br>${countGood(rows, "accuracy")} without concerns</th>`;
-  return `<table class="list"><thead><tr><th class="name">Data Type</th><th class="name">Data Item</th><th>Mandatory?</th>
+  const group = ({ name, rows }) => `<tr class="group"><th scope="rowgroup" colspan="2" class="name">
+      <span class="label">${icon(typeIcon(name), 22)}<span>${esc(name)} <span class="note">– ${rows.length} item${rows.length > 1 ? "s" : ""} (${percent(rows.length / clientItems.length)})</span></span></span></th>
+    <td><b>${countGood(rows, "completeness")}</b> of ${rows.length} complete</td>
+    <td class="name"><b>${countGood(rows, "accuracy")}</b> of ${rows.length} without concerns</td></tr>`;
+  return `<table class="list"><thead><tr><th class="name">Data Item</th><th>Mandatory?</th>
       <th>Completeness</th><th class="name"><span class="withkey">Accuracy and Validity${LEGEND()}</span></th></tr></thead>
-    ${types.map((type) => `<tbody class="${typeStyle(type.name)}">${type.rows.map((row, i) => `<tr>${i ? "" : group(type)}
+    ${types.map((type) => `<tbody class="${typeStyle(type.name)}">${group(type)}${type.rows.map((row) => `<tr>
         <th scope="row" class="name">${esc(row.label)}</th><td class="${plain(row.mandatory) === "mandatory" ? "" : "muted"}">${esc(row.mandatory || "–")}</td>
         <td>${meter(row.completeness, row.amount)}</td><td>${chip(row.accuracy, "wording")}</td></tr>`).join("")}</tbody>`).join("")}</table>`;
 }
