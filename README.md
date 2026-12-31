@@ -1,12 +1,13 @@
 # PA Statistics
 
-Three local web pages, each driven by its own Excel file:
+Four local web pages driven by Excel files:
 
 | Page | Workbook | Shows |
 |---|---|---|
 | `dashboard.html` | `data/pa_statistics.xlsx` | Private assets data request statistics |
 | `custom-re.html` | `data/custom_re.xlsx` | Custom RE template update: counts and data quality |
 | `tpt-template.html` | `data/tpt_template.xlsx` | TPT template: critical data items by data type |
+| `tpt-enhanced.html` | `data/tpt_template.xlsx` | TPT template: all statistics in the workbook, in two views |
 
 All open, update and print the same way. The sections below describe `dashboard.html`; see [Custom RE page](#custom-re-page) and [TPT Template page](#tpt-template-page) for the other workbooks.
 
@@ -83,10 +84,23 @@ Open `tpt-template.html`. It reads the sheet named `tpt`, laid out like the sour
 | Data Items | Data items in templates and critical data items |
 | Data Items used by Clients | The list, grouped by Data Type, and the counts by data type |
 
-The other blocks (Data Files, Data Quality and the two fund type tables) are kept in the workbook but not shown.
+The other blocks (Data Files, Data Quality and the two fund type tables) are shown on the enhanced page below.
 
 **Names and comments** are shortened for display: field numbers and underscores are dropped, "Around 3.4k" becomes "~3.4k", and a comment stops at a line break or at ", where" or ", while". "…" marks a shortened comment; point at it to read the full text.
 
 **Colours** follow the `Settings` sheet: 100% completeness is green and anything lower is yellow. Percentages keep one decimal, so 99.7% shown as 100% in Excel appears as 99.7% in yellow.
 
 **Checks** report a list that does not match the number of critical data items, rows for another period, repeated items, and a blank Mandatory? or Data Type.
+
+## TPT Template enhanced page
+
+Open `tpt-enhanced.html`. It uses the same workbook as `tpt-template.html`, so there is one file to maintain. Switch views with the buttons at the top right or the left and right arrow keys; **Print / PDF** gives both, one page each.
+
+| View | Shows | Blocks on `tpt` |
+|---|---|---|
+| Files and templates | Key figures, templates from expected to loaded, file quality, template version and loading by fund type | Data Files, Data Quality, both fund type tables |
+| Data items | Counts by data type and requirement, then every critical item with its full comment | Data Items, Data Items used by Clients |
+
+Paste both pivot tables with their headings, `Row Labels` and Grand Total row and column. The title comes from an optional `Enhanced title` row on `Settings`; without it the page uses "TPT Template – {period} Update". File completeness and accuracy use the same colour limits as the data items.
+
+**Checks** also compare the blocks: files and templates against missing, invalid and unsupported counts, pivot totals against Data Files, quality percentages against the counts, and the period of each block.
