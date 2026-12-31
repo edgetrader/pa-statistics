@@ -4,14 +4,16 @@ A local web page showing private assets data request statistics, driven by one E
 
 ## Open the dashboard
 
-Double-click `dashboard.html` (Chrome or Edge recommended), then either:
+Double-click **`Open Dashboard.command`** (macOS). It opens the page showing the default file, `data/pa_statistics.xlsx`. After changing the workbook, save it and double-click the launcher again.
 
-- **Use default file** opens `data/pa_statistics.xlsx`. Browsers do not let a double-clicked page open a file by itself, so the first time you pick that file. After that the button opens it directly; allow access if the browser asks.
-- **Choose another file** opens any other workbook. You can also drop a file on the page. The default stays remembered.
+Browsers do not let a page opened from a folder read an Excel file by itself, so the launcher first saves a copy the page can read, `data/pa_statistics.js` (local only). Opening `dashboard.html` directly shows the last copy; the top left of the page says when that workbook was saved.
 
-In Chrome and Edge the page follows the open file: save in Excel and the figures update within a few seconds. Safari and Firefox cannot remember a file, so pick it again each time and after each save.
+On the page:
 
-If the page is opened from a web address instead, the default file opens automatically. Its path is `DEFAULT_DATA` in `dashboard.html`.
+- **Use default file** returns to the default file.
+- **Choose another file** opens any other workbook, or drop one on the page. In Chrome and Edge, saved changes to a chosen file appear within a few seconds. To follow the default workbook live as well, choose it this way.
+
+If the page is opened from a web address, the default file is read directly and the launcher is not needed.
 
 The page is one self-contained file. It works offline, and its security policy allows requests only to the site it was opened from, so it cannot send figures anywhere else.
 
