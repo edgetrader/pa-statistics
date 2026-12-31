@@ -74,8 +74,6 @@ h1 { font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 .brand img { display: block; max-height: 80px; max-width: 220px; }
 
 /* Panels */
-.columns { display: grid; grid-template-columns: 0.27fr 1fr; gap: 18px; align-items: stretch; }
-.stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .panel { --accent: var(--red); --tint: var(--red-10); border: 1px solid var(--line); border-radius: 12px;
   overflow: hidden; background: #fff; min-width: 0; display: flex; flex-direction: column; }
 .panel.gold { --accent: var(--gold); --tint: var(--gold-20); }
@@ -98,7 +96,7 @@ tbody th { font-weight: 400; }
 .now { font-weight: 700; color: var(--red-dark); }
 
 /* View 1: key figures */
-.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-bottom: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .tile { border: 1px solid var(--line); border-top: 4px solid var(--accent, var(--red)); border-radius: 10px;
   padding: 10px 18px 12px; display: flex; flex-direction: column; }
 .tile h2 { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
@@ -142,18 +140,6 @@ tbody th { font-weight: 400; }
 .swatches span { display: flex; align-items: center; gap: 8px; }
 .swatches i { width: 18px; height: 18px; border-radius: 4px; }
 
-/* View 2: summary beside the list */
-.summary .body { padding: 10px 14px 14px 18px; }
-.summary .track { height: 14px; margin: 6px 0 8px; border-radius: 7px; }
-.summary .figure { font-size: 40px; font-weight: 700; line-height: 1.1; }
-.summary .figure small { font-size: 18px; font-weight: 400; color: var(--ink-soft); }
-.split { font-size: 16px; flex: 1; }
-.split th, .split td { padding: 4px 2px; }
-.split .name { padding-left: 6px; }
-.split thead th { font-size: 13px; padding: 4px 1px; }
-.split .label { gap: 6px; }
-.split .part > * { height: 32px; background: var(--silver-20); font-size: 15px; font-weight: 600; text-align: left; }
-.split .sum > * { background: var(--purple-10); font-weight: 700; }
 /* Completeness as a bar, so gaps are seen before the numbers are read. */
 .meter { display: grid; grid-template-columns: 1fr 58px; gap: 8px; align-items: center; font-weight: 600; text-align: right; }
 .meter .track { height: 12px; border-radius: 3px; }
@@ -162,21 +148,27 @@ tbody th { font-weight: 400; }
 .meter .bad { background: var(--red-80); box-shadow: none; }
 .meter i::before { content: none; }
 
-/* The list: one tinted heading per data type, then compact rows so 24 items fit one screen. */
-.list { font-size: 16px; }
-.list th, .list td { height: 25px; padding: 1px 10px; line-height: 1.15; }
-.list thead th { height: 34px; }
-/* Fixed shares leave the comments room to show in full. */
-.list thead th:nth-child(1) { width: 4.5%; }
-.list thead th:nth-child(2) { width: 26.5%; }
-.list thead th:nth-child(3) { width: 8%; }
-.list thead th:nth-child(4) { width: 10.5%; }
-.list tbody tr:last-child > * { border-bottom: 1px solid var(--line); }
-.list tbody:last-child tr:last-child > * { border-bottom: 0; }
-.list .group { height: 29px; border: 0; background: var(--type-tint); box-shadow: inset 5px 0 var(--type);
-  font-size: 17px; font-weight: 600; text-align: left; }
-.list .chip { padding: 1px 10px; line-height: 1.15; }
-.list .chip.wording { font-size: 14.5px; padding: 1px 8px; text-align: left; white-space: pre-line; }
+/* View 2: the list. Each data type is one block, named and summed up in its first column. */
+.items { flex: 1; }
+.list { height: 100%; font-size: 17px; }
+.list th, .list td { height: 26px; padding: 1px 14px; line-height: 1.15; }
+.list thead th { height: 36px; font-size: 16px; }
+.list thead th:nth-child(1) { width: 11.5%; }
+.list thead th:nth-child(2) { width: 25%; }
+.list thead th:nth-child(3) { width: 7.5%; }
+.list thead th:nth-child(4) { width: 12%; }
+.list tbody tr:last-child > * { border-bottom: 2px solid var(--silver); }
+.list tbody:last-child > tr:last-child > * { border-bottom: 0; }
+.list .group { background: var(--type-tint); box-shadow: inset 5px 0 var(--type); border-bottom: 2px solid #fff;
+  padding: 5px 8px 5px 18px; vertical-align: top; text-align: left; font-size: 14.5px; line-height: 1.25; }
+.list .group .label { gap: 10px; font-size: 18px; font-weight: 600; padding-bottom: 3px; }
+/* The legend sits in the heading of the column it explains. */
+.withkey { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 20px; }
+.withkey .key { padding: 0; gap: 4px 20px; font-size: 14px; font-weight: 400; }
+.withkey .key i { width: 26px; height: 18px; line-height: 18px; }
+.list .chip { padding: 2px 12px; line-height: 1.15; }
+.list .chip.wording { font-size: 15.5px; text-align: left; white-space: pre-line; }
+.muted { color: var(--ink-soft); }
 .date { --type: var(--red); --type-tint: var(--red-20); --type-ink: var(--red); }
 .numerical { --type: var(--purple); --type-tint: var(--purple-20); --type-ink: var(--purple); }
 .categorical { --type: var(--gold); --type-tint: var(--gold-40); --type-ink: #80642a; }
@@ -203,8 +195,7 @@ tbody th { font-weight: 400; }
 /* 16:9 slide, scaled by fitPage() so the whole report shows without scrolling. */
 @media print, (min-width: 900px) {
   .slide { width: 1824px; min-height: 1026px; margin: 0 auto; display: flex; flex-direction: column; }
-  .columns, .row.first { flex: 1; }
-  .stack .panel:last-child { flex: 1; }
+  .row.first, .slide > .panel { flex: 1; }
 }
 @media screen and (min-width: 900px) {
   body.loaded { overflow: hidden; }
@@ -217,7 +208,7 @@ body.loaded.full { padding: 0; background: #fff; }
 body.loaded.full .toolbar { display: none; }
 /* Small screens stack the sections and scroll. */
 @media screen and (max-width: 899px) {
-  .columns, .row.first, .row.second { grid-template-columns: 1fr; }
+  .row.first, .row.second { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
   header { flex-wrap: wrap; }
   .views { order: 3; margin: 0; }
@@ -226,6 +217,9 @@ body.loaded.full .toolbar { display: none; }
 @media screen and (max-width: 720px) {
   .slide { padding: 14px; }
   .step { font-size: 13px; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .list, .list .chip.wording { font-size: 14px; }
+  .list th, .list td { padding: 2px 6px; }
   .bars li { grid-template-columns: 90px 1fr 80px; font-size: 14px; }
   h1 { font-size: 28px; }
   .body { padding: 10px; }
@@ -551,7 +545,6 @@ function readSheet(grid) {
       return {
         // "12_CIC_code_of_the_instrument" reads better without its field number and underscores.
         field: text(cell(r, column)),
-        number: /^(\d+)_/.exec(text(cell(r, column)))?.[1] ?? "",
         label: text(cell(r, column)).replace(/^\d+_/, "").replaceAll("_", " "),
         period: text(cell(r, period)),
         completeness: share(cell(r, completeness), where(r, completeness)),
@@ -680,6 +673,7 @@ const ICONS = {
   building: '<path d="M4 22V3h11v19M15 9h5v13M2 22h20M8 7h3M8 11h3M8 15h3"/>',
   checked: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M8.500 14l2.500 2.500 4.500-5"/>',
   load: '<path d="M12 2v12M7 9.500l5 5 5-5M3 16v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2.500"/>',
   award: '<circle cx="12" cy="9" r="7"/><path d="M8 15l-2 7 6-3 6 3-2-7M9 9l2 2 4-4"/>',
   layers: '<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/>',
   chart: '<path d="M2 22h20M4 22v-6h3v6M10 22V11h3v11M16 22V4h3v18"/>',
@@ -702,18 +696,44 @@ const panel = (tone, sign, title, body) =>
   `<section class="panel ${tone}"><h2>${icon(sign, 26)}${title}</h2><div class="body">${body}</div></section>`;
 const LEGEND = () => `<ul class="key">${["good", "average"].map((status) => `<li><i class="${status}"></i>${STATUS[status]}</li>`).join("")}</ul>`;
 
-function tiles({ files, items, clientItems }) {
+/** One key figure, with a bar where it is part of a whole. */
+const tile = (sign, name, value, whole, note, unit = "") => `<section class="tile"><h2>${icon(sign, 24)}${name}</h2>
+  <div class="figure">${esc(value)}${whole ? ` <small>of ${whole}${unit}</small>` : ""}</div>
+  ${whole ? `<div class="track"><i style="${width(value, whole)}"></i></div>` : ""}<p class="note">${esc(note)}</p></section>`;
+
+function criticalTile({ items, clientItems }) {
   const inTemplates = items.find((row) => /in templates$/.test(plain(row.label)));
   const critical = items.find((row) => /used by clients/.test(plain(row.label)));
-  const tile = (sign, name, row, whole) => `<section class="tile"><h2>${icon(sign, 24)}${name}</h2>
-    <div class="figure">${row.value}${whole ? ` <small>of ${whole.value}${whole.unit ?? ""}</small>` : ""}</div>
-    ${whole ? `<div class="track"><i style="${width(row.value, whole.value)}"></i></div>` : ""}<p class="note">${esc(row.remarks || "")}</p></section>`;
-  return `<div class="tiles">
-    ${tile("people", "Client requests", files.requests)}${tile("building", "GPs", files.gps)}
-    ${tile("document", "Files received", files.filesReceived, files.filesExpected)}
-    ${tile("checked", "Valid templates", files.valid, files.expected)}
-    ${tile("load", "Loaded into eFront", files.loaded, { value: files.valid.value, unit: " valid" })}
-    ${tile("layers", "Critical data items", critical ?? { value: clientItems.length }, inTemplates)}</div>`;
+  return tile("layers", "Critical data items", critical?.value ?? clientItems.length, inTemplates?.value, critical?.remarks ?? "");
+}
+
+function fileTiles(stats) {
+  const { files } = stats;
+  const from = (sign, name, row, whole, unit) => tile(sign, name, row.value, whole?.value, row.remarks, unit);
+  return `<div class="tiles">${from("people", "Client requests", files.requests)}${from("building", "GPs", files.gps)}
+    ${from("document", "Files received", files.filesReceived, files.filesExpected)}
+    ${from("checked", "Valid templates", files.valid, files.expected)}
+    ${from("load", "Loaded into eFront", files.loaded, files.valid, " valid")}${criticalTile(stats)}</div>`;
+}
+
+const countGood = (rows, key) => rows.filter((row) => row[key].status === "good").length;
+
+function itemTiles(stats) {
+  const { clientItems, quality } = stats;
+  const total = clientItems.length;
+  const [complete, clear] = ["completeness", "accuracy"].map((key) => countGood(clientItems, key));
+  const needs = [...new Set(clientItems.map((c) => c.mandatory))].sort((a, b) => b.localeCompare(a));
+  // Items normally share the timeliness of the file they arrive in.
+  const follow = clientItems.filter((c) => /^as good as\b/.test(plain(c.timeliness))).length;
+  return `<div class="tiles">${criticalTile(stats)}
+    ${needs.map((need) => {
+      const rows = clientItems.filter((c) => c.mandatory === need);
+      return tile("document", esc(need || "Not stated"), rows.length, total,
+        `${countGood(rows, "completeness")} complete, ${countGood(rows, "accuracy")} without concerns`);
+    }).join("")}
+    ${tile("checked", "Completeness met", complete, total, `${total - complete} need follow-up`)}
+    ${tile("award", "No accuracy concerns", clear, total, `${total - clear} need follow-up`)}
+    ${tile("clock", "Timeliness", quality.timeliness.text, null, `${follow} of ${total} items as timely as their file`)}</div>`;
 }
 
 /** How the templates expected become templates loaded. */
@@ -767,38 +787,19 @@ function loadedBars({ loaded: { funds, rows, totals } }) {
     <div class="swatches"><span><i class="yes"></i>Loaded (${yes.at(-1)})</span><span><i class="no"></i>Not supported by eFront (${no.at(-1)})</span></div>`;
 }
 
-/** Counts of the critical items, by data type and by whether they are mandatory. */
-function summary({ types, clientItems, items, quality }) {
-  const inTemplates = items.find((row) => /in templates$/.test(plain(row.label)))?.value;
-  const total = clientItems.length;
-  const good = (rows, key) => rows.filter((row) => row[key].status === "good").length;
-  const line = (label, rows, cls = "") => `<tr class="${cls}"><th scope="row" class="name">${label}</th><td>${rows.length}</td>
-    <td>${percent(rows.length / total)}</td><td>${good(rows, "completeness")}</td><td>${good(rows, "accuracy")}</td></tr>`;
-  const needs = [...new Set(clientItems.map((c) => c.mandatory))].sort((a, b) => b.localeCompare(a));
-  // Items normally share the timeliness of the file they arrive in.
-  const follow = clientItems.filter((c) => /^as good as\b/.test(plain(c.timeliness))).length;
-  return `<div class="figure">${total}${inTemplates ? ` <small>of ${inTemplates} data items are critical</small>` : ""}</div>
-    ${inTemplates ? `<div class="track"><i style="${width(total, inTemplates)}"></i></div>` : ""}
-    <table class="split"><thead><tr><th class="name">Critical items</th><th>Items</th><th>% of ${total}</th><th data-tip="Items that meet the completeness requirement">Complete</th><th data-tip="Items with no accuracy or validity concerns">No concerns</th></tr></thead><tbody>
-      <tr class="part"><th colspan="5">By data type</th></tr>
-      ${types.map(({ name, rows }) => line(`<span class="label ${typeStyle(name)}">${icon(typeIcon(name), 22)}${esc(name)}</span>`, rows)).join("")}
-      <tr class="part"><th colspan="5">By requirement</th></tr>
-      ${needs.map((need) => line(esc(need || "Not stated"), clientItems.filter((c) => c.mandatory === need))).join("")}
-      ${line("Total", clientItems, "sum")}</tbody></table>
-    <p class="note">Timeliness: ${follow} of ${total} items are as timely as their file, rated <b>${esc(quality.timeliness.text)}</b>.</p>`;
-}
-
 function meter({ text: value, status }, amount) {
   return `<span class="meter" data-tip="${STATUS[status]}"><span class="track"><i class="${status}" style="width:${amount * 100}%"></i></span>${esc(value)}</span>`;
 }
 
-function listTable({ types }) {
-  return `<table class="list"><thead><tr><th>Field</th><th class="name">Data Item</th><th>Mandatory?</th>
-      <th>Completeness</th><th class="name">Accuracy and Validity</th></tr></thead>
-    ${types.map(({ name, rows }) => `<tbody class="${typeStyle(name)}"><tr><th scope="rowgroup" colspan="5" class="group">
-      <span class="label">${icon(typeIcon(name), 20)}${esc(name)} (${rows.length})</span></th></tr>
-      ${rows.map((row) => `<tr><td class="note">${esc(row.number)}</td><th scope="row" class="name">${esc(row.label)}</th>
-        <td>${esc(row.mandatory || "–")}</td><td>${meter(row.completeness, row.amount)}</td><td>${chip(row.accuracy, "wording")}</td></tr>`).join("")}</tbody>`).join("")}</table>`;
+function listTable({ types, clientItems }) {
+  const group = ({ name, rows }) => `<th scope="rowgroup" rowspan="${rows.length}" class="group">
+    <span class="label">${icon(typeIcon(name), 24)}${esc(name)} (${rows.length})</span>
+    ${percent(rows.length / clientItems.length)} of items<br>${countGood(rows, "completeness")} complete<br>${countGood(rows, "accuracy")} without concerns</th>`;
+  return `<table class="list"><thead><tr><th class="name">Data Type</th><th class="name">Data Item</th><th>Mandatory?</th>
+      <th>Completeness</th><th class="name"><span class="withkey">Accuracy and Validity${LEGEND()}</span></th></tr></thead>
+    ${types.map((type) => `<tbody class="${typeStyle(type.name)}">${type.rows.map((row, i) => `<tr>${i ? "" : group(type)}
+        <th scope="row" class="name">${esc(row.label)}</th><td class="${plain(row.mandatory) === "mandatory" ? "" : "muted"}">${esc(row.mandatory || "–")}</td>
+        <td>${meter(row.completeness, row.amount)}</td><td>${chip(row.accuracy, "wording")}</td></tr>`).join("")}</tbody>`).join("")}</table>`;
 }
 
 const VIEWS = [["overview", "Files and templates"], ["items", "Data items"]];
@@ -823,13 +824,12 @@ function render(stats) {
   const slide = (view, content) => `<article class="slide" id="view-${view}"><header><div class="titles"><h1>${esc(stats.title)}</h1><p>${messages[view]}</p></div>
     <nav class="views" aria-label="Views">${VIEWS.map(([key, name]) => `<button type="button" data-view="${key}" aria-pressed="${key === view}">${name}</button>`).join("")}</nav>
     <div class="brand">${brand}</div></header>${content}</article>`;
-  $("page").innerHTML = slide("overview", `${tiles(stats)}
+  $("page").innerHTML = slide("overview", `${fileTiles(stats)}
       <div class="row first">${panel("", "chart", "Templates: from expected to loaded", waterfall(stats))}
         ${panel("gold", "award", "Files and their quality", qualityTable(stats))}</div>
       <div class="row second">${panel("purple", "layers", "Template version by fund type", versionTable(stats))}
         ${panel("purple", "load", "Loaded into eFront by fund type", loadedBars(stats))}</div>`)
-    + slide("items", `<div class="columns">${panel("purple summary", "chart", "Critical items at a glance", summary(stats))}
-      ${panel("", "layers", `${clientItems.length} critical data items in detail`, `<div class="scroll">${listTable(stats)}</div>${LEGEND()}`)}</div>`);
+    + slide("items", `${itemTiles(stats)}<section class="panel"><div class="body"><div class="scroll items">${listTable(stats)}</div></div></section>`);
   showView(currentView());
 
   // Use the official logo when logo.png sits beside this page; otherwise keep the text.
