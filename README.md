@@ -4,11 +4,18 @@ A local web page showing private assets data request statistics, driven by one E
 
 ## Open the dashboard
 
-Double-click **`Open Dashboard.command`** (macOS). The page always shows one file, `data/pa_statistics.xlsx`. After changing the workbook, save it and double-click the launcher again.
+Works on Windows and Mac with nothing to install. Keep `dashboard.html` and the `data` folder together, and use Chrome or Edge if you can.
 
-Browsers do not let a page opened from a folder read an Excel file by itself, so the launcher first saves a copy the page can read, `data/pa_statistics.js` (local only). Opening `dashboard.html` directly shows the last copy; the top left of the page says when that workbook was saved.
+1. Double-click `dashboard.html`.
+2. The first time on each computer, click **Connect Excel file** and select `data/pa_statistics.xlsx`. Browsers require this before a page may read a file.
 
-If the page is opened from a web address, it reads the workbook directly and the launcher is not needed.
+After that, the page opens straight to the last figures it read.
+
+**After changing the workbook,** save it, open the page and click **Update from Excel**. In Chrome and Edge, allow access if asked; the page then follows every save while it is open. Safari and Firefox ask you to select the file at each update.
+
+The top left of the page says when the workbook on show was saved. The figures are remembered in that browser only; moving the folder or clearing browser data means connecting again.
+
+If the page is opened from a web address, it reads the workbook directly and needs no connecting.
 
 The page is one self-contained file. It works offline, and its security policy allows requests only to the site it was opened from, so it cannot send figures anywhere else.
 
@@ -39,7 +46,7 @@ Blocks are found by their headings, so they can move, but keep the heading text.
 
 `Settings` holds the organisation name, title, bar scale, darker bars and requestor order. `Notes` holds the text. Change these only when the wording or requestors change. Without a `Settings` sheet the page shows a placeholder organisation, "Example Asset Management". Keep real names in the workbook, not in `dashboard.html`.
 
-**Checks.** Figures are never adjusted. If totals disagree, for example because one pivot table was not refreshed, a **figure check** button appears above the report (not in full screen or print). If a value is missing or invalid, the page names the cell and shows no figures until it is fixed.
+**Checks.** Figures are never adjusted. If totals disagree, for example because one pivot table was not refreshed, a **figure check** button appears above the report (not in full screen or print). If a value is missing or invalid, the page names the cell and keeps the last valid figures.
 
 ## Logo and printing
 

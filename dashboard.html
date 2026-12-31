@@ -4,9 +4,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Allow requests only to this page's own site (to read the default workbook) and scripts from local files (its copy), so figures cannot go elsewhere. -->
+<!-- Allow requests only to this page's own site (to read the workbook), so figures cannot go elsewhere. -->
 <meta http-equiv="Content-Security-Policy"
-  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'self'">
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file: data:; connect-src 'self'">
 <title>Private Assets Data Requests</title>
 <style>
 /* Brand colours, mostly as light tints (colour mixed with white). */
@@ -34,6 +34,7 @@ svg.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: ro
 button { font: inherit; color: var(--purple); background: #fff; border: 1px solid var(--purple-40);
   border-radius: 6px; padding: 6px 12px; cursor: pointer; }
 button:hover { background: var(--purple-20); }
+button.primary { background: var(--red); border-color: var(--red); color: #fff; }
 button:focus-visible, summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .alert { background: #fff; border: 1px solid var(--red-40); border-radius: 8px; padding: 10px 14px; }
 /* The list opens over the page, so it never pushes the report off screen. */
@@ -230,14 +231,18 @@ body.loaded.full .toolbar { display: none; }
 <div class="toolbar">
   <span id="live" role="status">Loading…</span>
   <details class="checks" id="checks" hidden></details>
+  <button type="button" id="update" hidden>Update from Excel</button>
   <button type="button" id="toggle" aria-pressed="false" hidden>Show tables</button>
   <button type="button" id="full" hidden>Full screen</button>
   <button type="button" id="print" hidden>Print / PDF</button>
 </div>
+<input type="file" id="picker" accept=".xlsx" hidden>
 <div class="alert" id="error" role="alert" hidden></div>
 <section id="start">
   <h1>Private Assets Data Requests</h1>
-  <p>This page shows <b>data/pa_statistics.xlsx</b>. Double-click <b>Open Dashboard</b> in the project folder to load it.</p>
+  <p>Select <b>pa_statistics.xlsx</b> in the project's <b>data</b> folder. You only need to do this once on this
+    computer; after that the page opens with your figures.</p>
+  <button type="button" id="connect" class="primary">Connect Excel file</button>
 </section>
 <main id="page" hidden></main>
 <div class="tip" id="tip" hidden></div>
@@ -340,7 +345,6 @@ async function readWorkbook(buffer) {
 
 const SHEETS = ["statistics", "settings", "notes"];  // only Statistics is required
 const DEFAULT_DATA = "data/pa_statistics.xlsx";  // the only data file; relative to this page
-const DEFAULT_COPY_JS = "data/pa_statistics.js";  // written by "Open Dashboard.command"
 const DEFAULT_NAME = DEFAULT_DATA.split("/").pop();
 const MAX_REQUESTORS = 6;  // number of distinguishable bar styles
 // Placeholders only: real names belong in the workbook's Settings sheet, never in this file.
@@ -731,13 +735,21 @@ function fitPage() {
 
 // ---------- Load the data file ----------
 
+// Opened from a folder, the page may read the workbook only after the user selects it once. It then
+// keeps the workbook's figures, and in Chrome and Edge its location, in this browser's own storage.
 const HAS_ADDRESS = location.protocol.startsWith("http");  // false when opened from a folder
+const POLL_MS = 2000;
+let handle = null;  // the workbook's location, where the browser can remember it (Chrome, Edge)
+let following = false;  // true once the browser allows reading it on this visit
+let lastSaved = null;
 
 function showError(message) {
   $("error").hidden = !message;
-  $("error").textContent = message;
+  // Earlier figures stay on the page, so say that they are old.
+  $("error").textContent = message && current ? `${message}. Showing the last valid figures.` : message;
 }
 
+/** Show a workbook; returns whether it was valid. */
 async function loadFile(file, hint = "") {
   try {
     const buffer = await file.arrayBuffer();
@@ -748,53 +760,142 @@ async function loadFile(file, hint = "") {
       if (error instanceof DataFileError) throw error;
       throw new DataFileError(`${file.name} could not be read; check that it is a valid .xlsx file`);
     }
-    current = buildStatistics(workbook);
-    render(current);
+    const stats = buildStatistics(workbook);
+    render(stats);
+    current = stats;
     showError("");
-    $("live").textContent = `${file.name}. ${hint}`;
+    $("live").textContent = `Workbook saved ${new Date(file.lastModified)
+      .toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. ${hint}`;
+    return true;
   } catch (error) {
     if (!(error instanceof DataFileError)) console.error(error);
     $("live").textContent = `${file.name} needs a fix`;
     showError(error instanceof DataFileError ? error.message : "Unexpected problem showing the data file");
+    return false;
   }
 }
 
-/** Load the launcher's copy of the workbook, the only form a page opened from a folder may read. */
-function readCopy() {
+/** Run one request on this browser's storage for the page. */
+function store(mode, action) {
   return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = `${DEFAULT_COPY_JS}?${Date.now()}`;  // skip any cached copy
-    script.onload = () => resolve(window.DEFAULT_COPY);
-    script.onerror = () => reject(new Error("no copy"));
-    document.head.append(script);
+    const open = indexedDB.open("pa-statistics", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("files");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = action(open.result.transaction("files", mode).objectStore("files"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    };
   });
 }
+const recall = (key) => store("readonly", (files) => files.get(key)).catch(() => null);
+const remember = (key, value) => store("readwrite", (files) => files.put(value, key)).catch(() => {});
 
-async function loadDefault() {
-  let content;
-  let hint;
-  try {
-    if (HAS_ADDRESS) {
-      const response = await fetch(DEFAULT_DATA, { cache: "no-cache" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      content = await response.blob();
-      hint = "Reload the page to see a newer version.";
-    } else {
-      const copy = await readCopy();
-      content = Uint8Array.from(atob(copy.data), (c) => c.charCodeAt(0));
-      // Say how old the figures are, because the copy changes only when the launcher runs.
-      const saved = new Date(copy.saved * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-      hint = `Workbook saved ${saved}. To refresh, double-click Open Dashboard.`;
-    }
-  } catch {
-    $("live").textContent = "No data";
-    showError(HAS_ADDRESS ? `${DEFAULT_DATA} could not be opened`
-      : "The data file is not ready; double-click Open Dashboard in the project folder");
+/** Show the workbook just read from disk and keep its figures for the next visit. */
+async function openWorkbook(file) {
+  if (file.name !== DEFAULT_NAME) {
+    showError(`This page only shows ${DEFAULT_NAME}; you selected ${file.name}`);
     return;
   }
-  await loadFile(new File([content], DEFAULT_NAME), hint);
+  const valid = await loadFile(file, following ? "Saved changes appear automatically."
+    : "After saving changes, click Update from Excel.");
+  if (!valid) return;
+  $("update").hidden = following;
+  await remember("copy", { buffer: await file.arrayBuffer(), saved: file.lastModified });
 }
 
+/** Follow later saves for as long as the page is open. */
+async function poll() {
+  if (following) {
+    try {
+      const file = await handle.getFile();
+      if (file.lastModified !== lastSaved) {
+        lastSaved = file.lastModified;
+        await openWorkbook(file);
+      }
+    } catch {
+      // Excel briefly replaces the file while saving, so keep trying; offer the button if it was moved.
+      $("live").textContent = "Waiting for the workbook…";
+      $("update").hidden = false;
+      lastSaved = null;
+    }
+  }
+  setTimeout(poll, POLL_MS);
+}
+
+async function pick() {
+  if (!window.showOpenFilePicker) {
+    $("picker").click();
+    return;
+  }
+  try {
+    const [picked] = await window.showOpenFilePicker({
+      id: "pa-statistics",  // the browser reopens the folder used last time
+      types: [{ description: "Excel workbook", accept: {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }],
+    });
+    if (picked.name === DEFAULT_NAME) {
+      handle = picked;
+      following = true;
+      lastSaved = null;  // the next poll shows it
+      await remember("default", picked);
+    } else {
+      await openWorkbook(await picked.getFile());  // explains the wrong name
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") $("picker").click();  // cancelled is fine; otherwise fall back
+  }
+}
+
+/** Read the remembered workbook again; ask for its location only if it is unknown or has moved. */
+async function update() {
+  if (handle) {
+    try {
+      if (await handle.requestPermission({ mode: "read" }) !== "granted") return;
+      await handle.getFile();
+      following = true;
+      lastSaved = null;
+      return;
+    } catch {
+      handle = null;
+      following = false;
+    }
+  }
+  await pick();
+}
+
+async function start() {
+  if (HAS_ADDRESS) {
+    try {
+      const response = await fetch(DEFAULT_DATA, { cache: "no-cache" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const saved = Date.parse(response.headers.get("last-modified")) || Date.now();
+      await loadFile(new File([await response.blob()], DEFAULT_NAME, { lastModified: saved }),
+        "Reload the page to see a newer version.");
+    } catch {
+      showError(`${DEFAULT_DATA} could not be opened`);
+    }
+    return;
+  }
+  const [copy, saved] = await Promise.all([recall("copy"), recall("default")]);
+  if (copy && !current) {
+    await loadFile(new File([copy.buffer], DEFAULT_NAME, { lastModified: copy.saved }),
+      "If it has changed since, click Update from Excel.");
+    $("update").hidden = false;
+  } else if (!copy) {
+    $("live").textContent = "No Excel file connected";
+  }
+  handle ??= saved ?? null;
+  // Some browsers keep the permission between visits; otherwise the button asks for it.
+  if (!following && await handle?.queryPermission?.({ mode: "read" }) === "granted") following = true;
+}
+
+$("connect").addEventListener("click", update);
+$("update").addEventListener("click", update);
+$("picker").addEventListener("change", async ({ target }) => {
+  if (target.files.length) await openWorkbook(target.files[0]);
+  target.value = "";  // so the same file can be selected again
+});
 $("toggle").addEventListener("click", () => {
   showTables = !showTables;
   $("toggle").textContent = showTables ? "Show charts" : "Show tables";
@@ -815,7 +916,8 @@ document.addEventListener("pointermove", (event) => {
   $("tip").style.top = `${event.clientY + 16}px`;
 });
 
-loadDefault();
+start();
+poll();
 </script>
 </body>
 </html>
