@@ -1,13 +1,14 @@
 # PA Statistics
 
-Two local web pages, each driven by its own Excel file:
+Three local web pages, each driven by its own Excel file:
 
 | Page | Workbook | Shows |
 |---|---|---|
 | `dashboard.html` | `data/pa_statistics.xlsx` | Private assets data request statistics |
 | `custom-re.html` | `data/custom_re.xlsx` | Custom RE template update: counts and data quality |
+| `tpt-template.html` | `data/tpt_template.xlsx` | TPT template: critical data items by data type |
 
-Both open, update and print the same way. The sections below describe `dashboard.html`; see [Custom RE page](#custom-re-page) for the other workbook.
+All open, update and print the same way. The sections below describe `dashboard.html`; see [Custom RE page](#custom-re-page) and [TPT Template page](#tpt-template-page) for the other workbooks.
 
 ## Open the dashboard
 
@@ -25,7 +26,7 @@ If the page is opened from a web address, it reads the workbook directly on ever
 
 The page is one self-contained file. It works offline, and its security policy allows requests only to the site it was opened from, so it cannot send figures anywhere else.
 
-`sample/sample_statistics.xlsx` has the same layout with invented names and figures. To try it or start a new file, copy it to `data/pa_statistics.xlsx`, keeping a backup of any file already there. Only the two workbooks and their copies are committed from `data/`, everything else there is ignored.
+`sample/sample_statistics.xlsx` has the same layout with invented names and figures. To try it or start a new file, copy it to `data/pa_statistics.xlsx`, keeping a backup of any file already there. Only the pages' workbooks and their copies are committed from `data/`, everything else there is ignored.
 
 ## Fit to screen
 
@@ -72,3 +73,20 @@ Open `custom-re.html`. It reads the sheet named `custom re`, laid out like the s
 **Colours** follow the limits and wording on the `Settings` sheet: percentages by their "good from" and "average from" limits, text by the words it starts with. Text that matches neither list is yellow. "As good as the time file is received" takes the timeliness of that period's file.
 
 **Checks** report, for example, when GP funds less missing or invalid templates does not equal templates received.
+
+## TPT Template page
+
+Open `tpt-template.html`. It reads the sheet named `tpt`, laid out like the source workbook, so you can paste that sheet's values at cell A1 (Paste Special > Values). For a new quarter, change the period in the Data Items heading and in the rows; the title follows.
+
+| Block on `tpt` | Used for |
+|---|---|
+| Data Items | Data items in templates and critical data items |
+| Data Items used by Clients | The list, grouped by Data Type, and the counts by data type |
+
+The other blocks (Data Files, Data Quality and the two fund type tables) are kept in the workbook but not shown.
+
+**Names and comments** are shortened for display: field numbers and underscores are dropped, "Around 3.4k" becomes "~3.4k", and a comment stops at a line break or at ", where" or ", while". "…" marks a shortened comment; point at it to read the full text.
+
+**Colours** follow the `Settings` sheet: 100% completeness is green and anything lower is yellow. Percentages keep one decimal, so 99.7% shown as 100% in Excel appears as 99.7% in yellow.
+
+**Checks** report a list that does not match the number of critical data items, rows for another period, repeated items, and a blank Mandatory? or Data Type.
