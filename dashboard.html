@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Standalone dashboard: open in a browser and choose the Excel data file. No server, no internet. -->
+<!-- Standalone dashboard: opens data/pa_statistics.xlsx by default, or any workbook you choose. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Block all network access, so the figures cannot leave this page. -->
+<!-- Allow requests only to this page's own site (to read the default workbook), so figures cannot go elsewhere. -->
 <meta http-equiv="Content-Security-Policy"
-  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file: data:">
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file: data:; connect-src 'self'">
 <title>Private Assets Data Requests</title>
 <style>
 /* Brand colours, mostly as light tints (colour mixed with white). */
@@ -233,7 +233,7 @@ body.loaded.full .toolbar { display: none; }
   <span id="live" role="status">No data file open</span>
   <button type="button" id="reconnect" class="primary" hidden></button>
   <details class="checks" id="checks" hidden></details>
-  <button type="button" id="choose">Choose data file</button>
+  <button type="button" id="choose">Choose another file</button>
   <button type="button" id="toggle" aria-pressed="false" hidden>Show tables</button>
   <button type="button" id="full" hidden>Full screen</button>
   <button type="button" id="print" hidden>Print / PDF</button>
@@ -346,6 +346,7 @@ async function readWorkbook(buffer) {
 // ---------- Validate the figures and derive what the page shows ----------
 
 const SHEETS = ["statistics", "settings", "notes"];  // only Statistics is required
+const DEFAULT_DATA = "data/pa_statistics.xlsx";  // opened first; relative to this page
 const MAX_REQUESTORS = 6;  // number of distinguishable bar styles
 // Placeholders only: real names belong in the workbook's Settings sheet, never in this file.
 const DEFAULTS = {
@@ -738,6 +739,7 @@ function fitPage() {
 const POLL_MS = 2000;
 let handle = null;  // set only where the browser can re-read the file (Chrome, Edge)
 let lastSaved = null;
+let touched = false;  // a file was opened, so a slow default must not replace it
 
 function showError(message) {
   $("error").hidden = !message;
@@ -745,7 +747,8 @@ function showError(message) {
   $("error").textContent = message && current ? `${message}. Showing the last valid figures.` : message;
 }
 
-async function loadFile(file) {
+async function loadFile(file, hint = "Choose the file again after saving changes.") {
+  touched = true;
   try {
     const buffer = await file.arrayBuffer();
     let workbook;
@@ -759,7 +762,7 @@ async function loadFile(file) {
     render(current);
     showError("");
     $("live").textContent = `${file.name}, updated ${new Date().toLocaleTimeString()}. ${handle
-      ? "Saved changes appear automatically." : "Choose the file again after saving changes."}`;
+      ? "Saved changes appear automatically." : hint}`;
   } catch (error) {
     if (!(error instanceof DataFileError)) console.error(error);
     $("live").textContent = `${file.name} needs a fix`;
@@ -800,6 +803,7 @@ function store(mode, action) {
 }
 
 function follow(newHandle) {
+  touched = true;
   handle = newHandle;
   lastSaved = null;
   $("reconnect").hidden = true;
@@ -813,6 +817,7 @@ async function choose() {
   }
   try {
     const [picked] = await window.showOpenFilePicker({
+      id: "pa-statistics",  // the browser reopens the folder used last time
       types: [{ description: "Excel workbook", accept: {
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }],
     });
@@ -822,11 +827,26 @@ async function choose() {
   }
 }
 
+/** Open the default workbook. Browsers allow this only when the page has a web address. */
+async function loadDefault() {
+  if (!location.protocol.startsWith("http")) return;
+  const name = DEFAULT_DATA.split("/").pop();
+  try {
+    const response = await fetch(DEFAULT_DATA, { cache: "no-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const file = new File([await response.blob()], name);
+    if (!touched) await loadFile(file, "Reload the page to see a newer version.");
+  } catch {
+    if (!touched) showError(`${DEFAULT_DATA} could not be opened; choose a data file instead`);
+  }
+}
+
 async function restore() {
   if (!window.showOpenFilePicker) return;
   const saved = await store("readonly", (files) => files.get("data")).catch(() => null);
   if (!saved || handle) return;
-  if (await saved.queryPermission({ mode: "read" }) === "granted") {
+  // With a web address the default opens first; the earlier file stays one click away.
+  if (!location.protocol.startsWith("http") && await saved.queryPermission({ mode: "read" }) === "granted") {
     follow(saved);
     return;
   }
@@ -887,6 +907,7 @@ document.addEventListener("pointermove", (event) => {
   $("tip").style.top = `${event.clientY + 16}px`;
 });
 
+loadDefault();
 restore();
 poll();
 </script>

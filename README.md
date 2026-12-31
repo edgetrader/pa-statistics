@@ -5,11 +5,15 @@ A local web page showing private assets data request statistics, driven by one E
 ## Open the dashboard
 
 1. Double-click `dashboard.html`. Use Chrome or Edge for automatic refresh.
-2. Click **Choose data file** and pick `data/pa_statistics.xlsx`, or drop the file on the page.
+2. The first time, click **Choose data file** and pick `data/pa_statistics.xlsx`. Browsers do not let a double-clicked page open a file by itself.
 
-In Chrome and Edge the page then follows the file: save in Excel and the figures update within a few seconds. Next time, click **Open pa_statistics.xlsx** to reconnect. In Safari and Firefox, choose the file again after each save.
+When the page is opened from a web address instead, for example GitHub Pages, it opens `data/pa_statistics.xlsx` automatically; reload the page to see a newer version. The path is `DEFAULT_DATA` in `dashboard.html`.
 
-The page is one self-contained file. It works offline and its security policy blocks network access, so the figures stay on your computer.
+To view a different workbook, click **Choose another file** or drop it on the page.
+
+In Chrome and Edge the page follows a file you choose: save in Excel and the figures update within a few seconds. Next time, click **Open** followed by the file name to reconnect. In Safari and Firefox, choose the file again after each save.
+
+The page is one self-contained file. It works offline, and its security policy allows requests only to the site it was opened from, so it cannot send figures anywhere else.
 
 To try the page without your own data, choose `sample/sample_statistics.xlsx`. Its names and figures are invented. To start your own file, copy it to `data/pa_statistics.xlsx`; only that workbook is committed from `data/`, everything else there is ignored.
 
