@@ -17,7 +17,7 @@
   --silver: #d3cac3; --silver-40: #edeae7; --silver-20: #f6f4f3;
   --ink: #333d47; --ink-soft: #5c646c; --line: #e2dcd8; --red-dark: #a80d37;
   /* Status colours are kept apart from the brand tints. */
-  --good: #d3ebc0; --average: #fbe38e; --bad: #f2a7a3;
+  --good: #e6f2dc; --average: #f9e7a8; --bad: #f6cfda;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -58,11 +58,11 @@ header { position: relative; display: flex; align-items: center; justify-content
   min-height: 84px; margin-bottom: 14px; }
 /* Decorative brand triangles behind the name */
 header::before, header::after { content: ""; position: absolute; top: -18px; height: 96px; }
-header::before { right: 200px; width: 520px; background: var(--red-10); clip-path: polygon(0 0, 100% 0, 56% 100%); }
-header::after { right: 330px; width: 250px; background: var(--red-20); clip-path: polygon(0 0, 100% 0, 48% 100%); }
+header::before { right: 200px; width: 520px; background: var(--silver-20); clip-path: polygon(0 0, 100% 0, 56% 100%); }
+header::after { right: 330px; width: 250px; background: var(--red-10); clip-path: polygon(0 0, 100% 0, 48% 100%); }
 .titles, .brand { position: relative; z-index: 1; }
-h1 { font-size: 42px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; color: var(--red); }
-.titles { border-left: 10px solid var(--red); padding: 6px 0 6px 24px; }
+h1 { font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; color: var(--red); }
+.titles { border-left: 6px solid var(--red); padding: 6px 0 6px 24px; }
 .brand { font-weight: 600; font-size: 19px; line-height: 1.15; }
 .brand b { color: var(--red); }
 .brand img { display: block; max-height: 80px; max-width: 220px; }
@@ -70,46 +70,52 @@ h1 { font-size: 42px; line-height: 1.15; font-weight: 700; letter-spacing: -.01e
 /* Panels */
 .columns { display: grid; grid-template-columns: 0.52fr 1fr; gap: 18px; align-items: stretch; }
 .stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.panel { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; min-width: 0;
-  display: flex; flex-direction: column; }
-.panel > h2 { display: flex; align-items: center; gap: 16px; font-size: 27px; font-weight: 700; color: var(--red-dark);
-  background: var(--red-20); padding: 9px 20px; }
-.body { padding: 14px 16px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
-.block { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.block > h3 { font-size: 20px; color: var(--red-dark); background: var(--red-20); padding: 7px 18px; }
-.block > h3 b { font-weight: 700; }
-.with-icon { display: grid; grid-template-columns: 84px 1fr; }
-.side { background: var(--red-10); display: grid; place-items: center; }
+.panel { --accent: var(--red); --tint: var(--red-10); border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; background: #fff; min-width: 0; display: flex; flex-direction: column; }
+.panel.items { --accent: var(--gold); --tint: var(--gold-20); }
+.panel.quality { --accent: var(--purple-80); --tint: var(--purple-10); }
+.panel > h2 { display: flex; align-items: center; gap: 14px; font-size: 24px; font-weight: 600;
+  background: var(--tint); box-shadow: inset 6px 0 var(--accent); padding: 10px 22px; }
+.panel.quality > h2 svg, .block h3 svg { color: var(--purple); }
+.body { padding: 10px 22px 14px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+.block > h3 { display: flex; align-items: center; gap: 10px; font-size: 19px; color: var(--ink-soft); padding: 10px 0 8px; }
+.block > h3 b { font-weight: 600; color: var(--purple); }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 18px; }
-th, td { padding: 5px 14px; height: 49px; border-bottom: 1px solid var(--line); text-align: center; }
-tr > * + * { border-left: 1px solid var(--line); }
+th, td { padding: 5px 14px; height: 51px; border-bottom: 1px solid var(--line); text-align: center; }
+/* Horizontal rules only, so the eye follows each row. */
 tbody tr:last-child > * { border-bottom: 0; }
-thead th { background: var(--red-10); color: var(--red-dark); font-weight: 600; line-height: 1.2; }
-thead small { display: block; font-size: 15px; font-weight: 400; }
+thead th { height: 44px; background: var(--silver-20); font-size: 16px; font-weight: 600; line-height: 1.2;
+  border-bottom: 1px solid var(--silver); }
+thead small { display: block; font-size: 14px; font-weight: 400; color: var(--ink-soft); }
 tbody th { font-weight: 400; }
 .name { text-align: left; }
-.overview td, .overview tbody th { height: 78px; }
-.overview .now { background: var(--red-10); }
-.overview thead .now { background: var(--red-20); }
+.overview td, .overview tbody th { height: 83px; }
+/* The latest period leads; the earlier one is context. */
+.numbers { color: var(--ink-soft); }
+.now { background: var(--red-10); }
+tbody .now { font-weight: 700; color: var(--red-dark); }
+thead .now { background: var(--red-20); color: var(--red-dark); }
 .label { display: flex; align-items: center; gap: 16px; line-height: 1.25; }
-.counts td, .counts tbody th { height: 60px; }
-.numbers { font-size: 21px; }
+.counts td, .counts tbody th { height: 58px; }
+.numbers { font-size: 22px; }
 .change { font-weight: 600; white-space: nowrap; }
 .better { color: #2b6e1f; }
 .worse { color: var(--red-dark); }
 
 /* A mark as well as a colour tells the statuses apart. */
-.chip { display: block; border-radius: 8px; padding: 5px 10px; line-height: 1.25; font-weight: 600; }
+.chip { display: block; border-radius: 6px; padding: 5px 10px; line-height: 1.25; font-weight: 600; }
 .chip.wording { font-weight: 400; font-size: 17px; }
 .good { background: var(--good); }
-.average { background: var(--average); }
-.bad { background: var(--bad); }
+/* Exceptions carry an outline, so they are seen first. */
+.average { background: var(--average); box-shadow: inset 0 0 0 1px var(--gold); }
+.bad { background: var(--bad); box-shadow: inset 0 0 0 1px var(--red-80); }
 .average::before { content: "! "; font-weight: 800; }
 .bad::before { content: "✕ "; font-weight: 800; }
-.key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 48px; font-size: 16px; }
+.key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 48px; font-size: 16px; padding-top: 12px; }
 .key li { display: flex; align-items: center; gap: 10px; }
 .key i { flex: none; width: 40px; height: 26px; border-radius: 6px; text-align: center; font-style: normal; line-height: 26px; }
+.key .good { box-shadow: inset 0 0 0 1px #b9d6a4; }
 .tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px;
   padding: 6px 10px; border-radius: 6px; z-index: 2; max-width: 260px; }
 
@@ -135,8 +141,7 @@ body.loaded.full .toolbar { display: none; }
 @media screen and (max-width: 720px) {
   main { padding: 14px; }
   h1 { font-size: 28px; }
-  .with-icon { grid-template-columns: 1fr; }
-  .side, .label svg { display: none; }
+  .label svg { display: none; }
   .body { padding: 10px; }
   table { font-size: 15px; }
   th, td { padding: 5px 8px; }
@@ -526,16 +531,16 @@ function change({ values: [before, now], riseIsGood }) {
 function overviewTable({ periods, overview, details }) {
   const tip = periods.map((p, i) => `${p}: ${details.map((d) => `${d.label.replace(/^[-–]\s*/, "")} ${d.values[i]}`).join(", ")}`).join("; ");
   const rows = overview.map((row) => `<tr${row.icon === "checked" && details.length ? ` data-tip="${esc(tip)}"` : ""}>
-    <th scope="row" class="name"><span class="label">${icon(row.icon, 42)}${esc(row.label)}</span></th>
+    <th scope="row" class="name"><span class="label">${icon(row.icon, 38)}${esc(row.label)}</span></th>
     <td class="numbers">${row.values[0]}</td><td class="numbers now">${row.values[1]}</td><td class="numbers">${change(row)}</td></tr>`);
-  return `<table class="overview"><thead><tr><th>Metric</th><th>${esc(periods[0])}</th><th class="now">${esc(periods[1])}</th>
+  return `<table class="overview"><thead><tr><th class="name">Metric</th><th>${esc(periods[0])}</th><th class="now">${esc(periods[1])}</th>
     <th>Δ (${esc(periods[1])} vs ${esc(periods[0])})</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
 }
 
 function itemsTable({ periods, rows }) {
-  return `<table class="counts"><thead><tr><th class="name">Data Items</th>${periods.map((p) => `<th>${esc(p)}</th>`).join("")}</tr></thead>
+  return `<table class="counts"><thead><tr><th class="name">Metric</th>${periods.map((p, i) => `<th class="${i ? "now" : ""}">${esc(p)}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((row) => `<tr><th scope="row" class="name">${esc(row.label.replace(/^No of\b/i, "No. of"))}</th>
-      ${row.values.map((v) => `<td class="numbers">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      ${row.values.map((v, i) => `<td class="numbers ${i ? "now" : ""}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
 function filesTable(rows) {
@@ -555,14 +560,13 @@ function clientItemsTable(rows) {
 function render(stats) {
   const [firstWord, ...otherWords] = stats.organisation.split(/\s+/).map(esc);
   const brand = [`<b>${firstWord}</b>`, ...otherWords].join("<br>");
-  const block = (name, detail, sideIcon, content) => `<section class="block"><h3><b>${name}</b> – ${detail}</h3>
-    <div class="with-icon"><div class="side">${icon(sideIcon, 56)}</div><div class="scroll">${content}</div></div></section>`;
+  const block = (name, detail, sideIcon, content) => `<section class="block"><h3>${icon(sideIcon, 26)}<span><b>${name}</b> – ${detail}</span></h3><div class="scroll">${content}</div></section>`;
   $("page").innerHTML = `<header><div class="titles"><h1>${esc(stats.title)}</h1></div><div class="brand">${brand}</div></header>
     <div class="columns"><div class="stack">
-      <section class="panel"><h2>${icon("chart", 38)}Overview</h2><div class="body"><div class="block scroll">${overviewTable(stats)}</div></div></section>
-      <section class="panel"><h2>${icon("document", 38)}Data Items</h2><div class="body"><div class="block scroll">${itemsTable(stats.items)}</div></div></section>
+      <section class="panel"><h2>${icon("chart", 32)}Overview</h2><div class="body"><div class="block scroll">${overviewTable(stats)}</div></div></section>
+      <section class="panel items"><h2>${icon("document", 32)}Data Items</h2><div class="body"><div class="block scroll">${itemsTable(stats.items)}</div></div></section>
     </div>
-    <section class="panel"><h2>${icon("award", 40)}Data Quality</h2><div class="body">
+    <section class="panel quality"><h2>${icon("award", 34)}Data Quality</h2><div class="body">
       ${block("Data Files", "Data File / Template Received", "document", filesTable(stats.quality))}
       ${block("Data Items", "Data Items used by Clients", "layers", clientItemsTable(stats.clientItems))}
       <ul class="key">${["good", "average"].map((status) => `<li><i class="${status}"></i>${STATUS[status]}</li>`).join("")}</ul>
