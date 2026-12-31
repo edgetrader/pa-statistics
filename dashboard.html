@@ -4,9 +4,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Allow requests only to this page's own site (to read the workbook), so figures cannot go elsewhere. -->
+<!-- Allow requests only to this page's own site (to read the workbook) and scripts from local files (its shipped copy), so figures cannot go elsewhere. -->
 <meta http-equiv="Content-Security-Policy"
-  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file: data:; connect-src 'self'">
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'self'">
 <title>Private Assets Data Requests</title>
 <style>
 /* Brand colours, mostly as light tints (colour mixed with white). */
@@ -238,7 +238,7 @@ body.loaded.full .toolbar { display: none; }
 </div>
 <input type="file" id="picker" accept=".xlsx" hidden>
 <div class="alert" id="error" role="alert" hidden></div>
-<section id="start">
+<section id="start" hidden>
   <h1>Private Assets Data Requests</h1>
   <p>Select <b>pa_statistics.xlsx</b> in the project's <b>data</b> folder. You only need to do this once on this
     computer; after that the page opens with your figures.</p>
@@ -345,6 +345,7 @@ async function readWorkbook(buffer) {
 
 const SHEETS = ["statistics", "settings", "notes"];  // only Statistics is required
 const DEFAULT_DATA = "data/pa_statistics.xlsx";  // the only data file; relative to this page
+const SHIPPED_JS = "data/pa_statistics.js";  // the workbook's contents, rebuilt when the project is published
 const DEFAULT_NAME = DEFAULT_DATA.split("/").pop();
 const MAX_REQUESTORS = 6;  // number of distinguishable bar styles
 // Placeholders only: real names belong in the workbook's Settings sheet, never in this file.
@@ -735,8 +736,10 @@ function fitPage() {
 
 // ---------- Load the data file ----------
 
-// Opened from a folder, the page may read the workbook only after the user selects it once. It then
-// keeps the workbook's figures, and in Chrome and Edge its location, in this browser's own storage.
+// Opened from a folder, the page may not read the workbook itself, so it starts from a shipped copy.
+// Updating
+// needs the user to select the workbook once; the page then keeps its figures, and in Chrome and Edge
+// its location, in this browser's own storage.
 const HAS_ADDRESS = location.protocol.startsWith("http");  // false when opened from a folder
 const POLL_MS = 2000;
 let handle = null;  // the workbook's location, where the browser can remember it (Chrome, Edge)
@@ -874,6 +877,20 @@ async function update() {
   await pick();
 }
 
+/** Load the copy shipped beside the workbook, or null if there is none. */
+function shippedCopy() {
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = `${SHIPPED_JS}?${Date.now()}`;  // skip any cached copy
+    script.onload = () => {
+      const { saved, data } = window.SHIPPED_COPY;
+      resolve({ saved, buffer: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer });
+    };
+    script.onerror = () => resolve(null);
+    document.head.append(script);
+  });
+}
+
 async function start() {
   if (HAS_ADDRESS) {
     try {
@@ -887,7 +904,9 @@ async function start() {
     }
     return;
   }
-  const [copy, saved] = await Promise.all([recall("copy"), recall("default")]);
+  const [kept, shipped, saved] = await Promise.all([recall("copy"), shippedCopy(), recall("default")]);
+  // Whichever was saved in Excel last holds the current figures.
+  const copy = kept && !(shipped?.saved > kept.saved) ? kept : shipped;
   if (copy && !current) {
     await loadFile(new File([copy.buffer], DEFAULT_NAME, { lastModified: copy.saved }),
       "If it has changed since, click Update from Excel.");
@@ -926,7 +945,7 @@ document.addEventListener("pointermove", (event) => {
   $("tip").style.top = `${event.clientY + 16}px`;
 });
 
-start();
+start().finally(() => { $("start").hidden = Boolean(current); });  // offer connecting only if nothing loaded
 poll();
 </script>
 </body>

@@ -6,20 +6,19 @@ A local web page showing private assets data request statistics, driven by one E
 
 Works on Windows and Mac with nothing to install. Keep `dashboard.html` and the `data` folder together, and use an up-to-date Chrome or Edge if you can.
 
-1. Double-click `dashboard.html`.
-2. The first time on each computer, click **Connect Excel file** and select `data/pa_statistics.xlsx`. Browsers require this before a page may read a file.
+Double-click `dashboard.html`. It opens directly with your figures.
 
-After that, the page opens straight to the last figures it read.
+Browsers do not let a page opened from a folder read an Excel file by itself, so the page starts from `data/pa_statistics.js`, a copy of the workbook's contents. That copy is rebuilt when the project is published, not when you save in Excel.
 
-**After changing the workbook,** save it, open the page and click **Update from Excel**. In Chrome and Edge, allow access if asked; the page then follows every save while it is open. Safari and Firefox ask you to select the file at each update.
+**After changing the workbook,** save it, open the page and click **Update from Excel**. The first time on each computer, select `data/pa_statistics.xlsx`; after that Chrome and Edge only ask you to allow access. The page then follows every save while it is open. Safari and Firefox ask you to select the file at each update.
 
-The top left of the page says when the workbook on show was saved. The figures are remembered in that browser only; moving the folder or clearing browser data means connecting again.
+The top left of the page says when the workbook on show was saved. Updated figures are remembered in that browser only; on other computers, or after moving the folder, click **Update from Excel** again.
 
-If the page is opened from a web address, it reads the workbook directly and needs no connecting.
+If the page is opened from a web address, it reads the workbook directly on every load.
 
 The page is one self-contained file. It works offline, and its security policy allows requests only to the site it was opened from, so it cannot send figures anywhere else.
 
-`sample/sample_statistics.xlsx` has the same layout with invented names and figures. To try it or start a new file, copy it to `data/pa_statistics.xlsx`, keeping a backup of any file already there. Only that workbook is committed from `data/`, everything else there is ignored.
+`sample/sample_statistics.xlsx` has the same layout with invented names and figures. To try it or start a new file, copy it to `data/pa_statistics.xlsx`, keeping a backup of any file already there. Only that workbook and its copy are committed from `data/`, everything else there is ignored.
 
 ## Fit to screen
 
