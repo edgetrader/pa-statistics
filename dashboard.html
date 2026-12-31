@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<!-- Standalone dashboard: open in a browser and choose the Excel data file. No server, no internet. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Block all network access, so the figures cannot leave this page. -->
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file: data:">
+<title>Private Assets Data Requests</title>
+<style>
+/* Brand colours, mostly as light tints (colour mixed with white). */
+:root {
+  --red: #d31145; --red-80: #dc416a; --red-40: #eda0b5; --red-20: #f6cfda; --red-10: #fbe7ec;
+  --purple: #534e94; --purple-80: #7571a9; --purple-40: #bab8d4; --purple-20: #dddcea; --purple-10: #eeedf4;
+  --gold: #caaf78; --gold-40: #eadfc9; --gold-20: #f4efe4;
+  --silver: #d3cac3; --silver-40: #edeae7; --silver-20: #f6f4f3;
+  --ink: #333d47; --ink-soft: #5c646c; --line: #e2dcd8; --red-dark: #a80d37;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 8px 14px; background: var(--silver-20); color: var(--ink);
+  font: 15px/1.35 "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ol { margin: 0; }
+h2, h3 { font-weight: normal; }
+svg.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; flex: none; color: var(--red); }
+
+/* Screen-only controls */
+.toolbar, .alert, #start { max-width: 1824px; margin: 0 auto 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; }
+#live { flex: 1 1 260px; color: var(--ink-soft); }
+button { font: inherit; color: var(--purple); background: #fff; border: 1px solid var(--purple-40);
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { background: var(--purple-20); }
+button.primary { background: var(--red); border-color: var(--red); color: #fff; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.alert { background: #fff; border: 1px solid var(--red-40); border-radius: 8px; padding: 10px 14px; }
+/* The list opens over the page, so it never pushes the report off screen. */
+.checks { position: relative; }
+.checks summary { cursor: pointer; font-weight: bold; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid var(--gold); background: var(--gold-40); }
+.checks ul { position: absolute; right: 0; z-index: 3; width: 420px; max-width: 90vw; margin: 6px 0 0;
+  padding: 12px 14px 12px 30px; background: #fff; border: 1px solid var(--gold); border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(51 61 71 / .2); }
+#start { background: #fff; border: 2px dashed var(--red-40); border-radius: 14px; padding: 70px 24px;
+  text-align: center; }
+#start h1 { margin-bottom: 8px; }
+#start p { margin-bottom: 20px; color: var(--ink-soft); }
+body.dragging { outline: 4px solid var(--red-40); outline-offset: -8px; }
+
+/* Header */
+main { background: #fff; border-radius: 12px; border-top: 6px solid var(--red); padding: 18px 26px 22px;
+  box-shadow: 0 1px 6px rgb(51 61 71 / .12); }
+header { display: flex; align-items: center; gap: 22px; margin-bottom: 14px; }
+.brand { font-weight: 600; font-size: 17px; line-height: 1.15; padding-right: 22px;
+  border-right: 1px solid var(--silver); }
+.brand b { color: var(--red); }
+.brand img { display: block; max-height: 70px; max-width: 220px; }
+.titles { flex: 1; }
+h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; color: var(--red); }
+.subtitle { font-size: 18px; color: var(--ink-soft); margin-top: 2px; }
+.ribbon { background: var(--red-20); color: var(--red-dark); font-weight: 600; padding: 10px 26px 10px 54px;
+  font-size: 19px; clip-path: polygon(30px 0, 100% 0, 100% 100%, 0 100%); white-space: nowrap; margin-right: -26px; }
+
+/* Headline strip */
+.kpis { display: grid; grid-template-columns: 190px 1.45fr 1fr 1.35fr 1.8fr 36px 190px; gap: 18px;
+  align-items: stretch; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.tile { position: relative; overflow: hidden; border-radius: 10px; padding: 10px 12px;
+  background: var(--red-10); display: flex;
+  flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+/* The second figure is context, so it is quieter. */
+.pair span { color: var(--ink-soft); font-weight: 400; }
+.unit { font-size: 14px; color: var(--ink-soft); }
+/* Folded-corner accent */
+.tile::after { content: ""; position: absolute; right: 0; bottom: 0; width: 46%; height: 26%;
+  background: var(--red-20); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.tile > * { position: relative; z-index: 1; }
+.head { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.25; text-align: left; }
+.big { font-size: 46px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; color: var(--red); white-space: nowrap; }
+.plain { padding: 4px 0 4px 18px; border-left: 1px solid var(--line); display: flex;
+  flex-direction: column; justify-content: center; font-size: 16px; line-height: 1.25; }
+.plain .big { text-align: left; }
+.plain .pair { font-size: 38px; }
+/* Headings follow their card's text size. */
+.kpis h2 { font-size: inherit; }
+.kpis .card h2 { font-size: 16px; font-weight: 600; padding: 7px 14px; border-radius: 8px; background: var(--silver-40); }
+.card { display: flex; flex-direction: column; }
+.card .line { flex: 1; align-items: center; display: flex; justify-content: space-between; gap: 8px; padding: 5px 14px;
+  border-bottom: 1px solid var(--line); }
+.card .line:last-child { border-bottom: 0; }
+.card .line span:last-child { white-space: nowrap; }
+.steps { padding-left: 18px; border-left: 1px solid var(--line); }
+.kpis .steps h2 { background: var(--red-20); color: var(--red-dark); }
+/* A ruled total, as in an accounts table. */
+.steps .line.total { color: var(--red-dark); font-weight: 700; border-top: 2px solid var(--red); }
+.arrow { align-self: center; width: 36px; height: 36px; border-radius: 50%; background: var(--red);
+  display: grid; place-items: center; }
+.arrow svg { color: #fff; stroke-width: 3; }
+
+/* Focus band */
+.band { display: grid; grid-template-columns: 1.1fr 2fr 2fr; margin-bottom: 14px; border-radius: 10px;
+  background: var(--red); overflow: hidden; }
+.band h2 { color: #fff; font-size: 24px; font-weight: 600; padding: 12px 24px; display: flex; align-items: center;
+  white-space: nowrap; }
+.band .cell { background: var(--red-10); display: flex; align-items: center; gap: 14px; padding: 9px 18px;
+  font-size: 14px; }
+.band .cell:nth-child(2) { border-radius: 14px 0 0 14px; }
+.band .cell:nth-child(3) > div { border-left: 1px solid var(--red-40); padding-left: 22px; display: flex;
+  gap: 16px; align-items: center; }
+.band h3 { color: var(--red); font-weight: 700; font-size: 16px; line-height: 1.2; margin-bottom: 2px; }
+.dot { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--red); color: #fff;
+  display: grid; place-items: center; font: bold 18px/1 Georgia, serif; }
+
+/* Chart panels */
+.columns { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: stretch; }
+.panel { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; min-width: 0;
+  background: #fff; display: flex; flex-direction: column; }
+.panel > h2 { display: flex; justify-content: space-between; align-items: center; font-size: 21px; font-weight: 600;
+  border-radius: 8px; padding: 6px 12px 6px 16px; margin-bottom: 10px; background: var(--gold-40);
+  box-shadow: inset 5px 0 var(--gold); }
+.source > h2 { background: var(--purple-20); box-shadow: inset 5px 0 var(--purple-80); }
+.caption { width: 116px; font-size: 13px; font-weight: 600; }
+/* Rows share the panel height, so the chart fills the space whatever the number of rows. */
+.bars { flex: 1; display: flex; flex-direction: column; }
+.bars > .row { flex: 1; }
+.group { display: grid; grid-template-columns: 138px 1fr; gap: 16px; }
+.group > .rows { display: grid; grid-auto-rows: 1fr; }
+.group + .group { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--silver); }
+.badge { border-radius: 10px; padding: 8px 6px; text-align: center; font-size: 16px; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; border-left: 5px solid var(--red);
+  background: var(--red-10); }
+.badge b { font-size: 33px; line-height: 1.1; color: var(--red); }
+.badge small { font-size: 15px; color: var(--red-dark); }
+.badge.alt { border-color: var(--purple); background: var(--purple-10); }
+.badge.alt svg, .badge.alt b, .badge.alt small { color: var(--purple); }
+.row { display: grid; align-items: center; gap: 12px; min-height: 36px; padding-right: 12px; }
+.row + .row { border-top: 1px solid var(--silver-40); }
+.group .row { grid-template-columns: 162px 1fr 116px; }
+.source .row { grid-template-columns: 146px 1fr 116px; min-height: 28px; }
+.source .row > :first-child { text-align: right; }
+.track { display: flex; align-items: center; border-left: 1px solid var(--silver); height: 100%; }
+.value span { color: var(--ink-soft); }
+.value { display: grid; grid-template-columns: 1fr 66px; gap: 4px; text-align: right; white-space: nowrap; }
+.row.tbd { background: var(--silver-20); border-radius: 6px; margin-left: -8px; padding-left: 8px; }
+.scale { display: block; font-size: 12px; font-weight: 600; color: var(--red-dark); }
+.seg { height: 26px; min-width: 2px; font-size: 13px; font-weight: 600; line-height: 26px; text-align: center; overflow: hidden;
+  background: var(--purple-40); }
+.source .seg { height: 20px; }
+.seg:last-child { border-radius: 0 4px 4px 0; }
+.seg + .seg { border-left: 2px solid #fff; }
+.seg.strong { background: var(--purple-80); }
+.tbd .seg { background: var(--silver); }
+
+/* Requestor styles, by column order. White text only where it has enough contrast. */
+.s0 { background: var(--red-80); color: #fff; }
+.s1 { background: var(--red-40); }
+.s2 { background: var(--gold); }
+.s3 { background: var(--purple-80); color: #fff; }
+/* Hatched so it stays distinct from the pink and silver tints without relying on hue. */
+.s4 { background: repeating-linear-gradient(135deg, var(--purple-20) 0 4px, var(--purple-40) 4px 6px); }
+.s5 { background: var(--silver); }
+
+.note { display: flex; align-items: center; gap: 14px; background: var(--red-10);
+  border-radius: 8px; padding: 8px 14px; margin-top: 12px; font-size: 14px; }
+.note b, .band .cell b { color: var(--red); }
+.legend { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; }
+.legend h3 { font-size: 14px; font-weight: 600; line-height: 1.2; }
+.legend ul { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px solid var(--silver);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; flex: 1; }
+.legend li { display: flex; align-items: center; gap: 6px; white-space: nowrap; line-height: 1.15; }
+.legend i { flex: none; width: 18px; height: 18px; border-radius: 4px; }
+.definitions { list-style: none; counter-reset: d; border-top: 1px solid var(--line); padding: 12px 0 0;
+  margin-top: 12px; font-size: 13.5px; }
+.definitions li { counter-increment: d; position: relative; padding-left: 28px; }
+.definitions li + li { margin-top: 6px; }
+.definitions li::before { content: counter(d) "."; position: absolute; left: 4px; font-weight: 700;
+  font-size: 15px; color: var(--red); }
+.definitions h3 { font-size: 15px; font-weight: 600; }
+
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--silver-40); text-align: right; }
+th { background: var(--silver-20); font-weight: 600; }
+.text { text-align: left; white-space: nowrap; }
+tbody tr:nth-child(even) { background: var(--silver-20); }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px;
+  padding: 6px 10px; border-radius: 6px; z-index: 2; max-width: 260px; }
+
+/* 16:9 slide, scaled by fitPage() so the whole report shows without scrolling. */
+@media print, (min-width: 900px) {
+  main { width: 1824px; min-height: 1026px; margin: 0 auto; display: flex; flex-direction: column; }
+  .columns { flex: 1; }
+}
+@media screen and (min-width: 900px) {
+  body.loaded { overflow: hidden; }
+  main { zoom: var(--fit, 1); }
+  body.loaded .alert { position: fixed; left: 14px; right: 14px; bottom: 8px; z-index: 3; margin: 0 auto; }
+}
+/* Full screen (button or F11) shows only the report. */
+body.loaded.full { padding: 0; background: #fff; }
+body.loaded.full .toolbar { display: none; }
+/* Small screens stack the sections and scroll. */
+@media screen and (max-width: 899px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .arrow { display: none; }
+  .steps, .plain { border-left: 0; padding-left: 6px; }
+  .columns, .band { grid-template-columns: 1fr; }
+  .band .cell:nth-child(2) { border-radius: 0; }
+  .band .cell:nth-child(3) > div { border: 0; padding: 0; }
+}
+@media screen and (max-width: 720px) {
+  main { padding: 14px; }
+  header { flex-wrap: wrap; }
+  .ribbon { margin: 0; }
+  .kpis, .group { grid-template-columns: 1fr; }
+  .legend { flex-direction: column; align-items: stretch; }
+  .legend ul { grid-auto-flow: row; border: 0; padding: 0; }
+  .group .row, .source .row { grid-template-columns: 96px 1fr 98px; font-size: 13px; }
+}
+@page { size: A4 landscape; margin: 6mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { padding: 0; background: #fff; }
+  .toolbar, .alert, .tip, #start { display: none !important; }
+  main { zoom: var(--print-fit, 0.578); box-shadow: none; border-radius: 0; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <span id="live" role="status">No data file open</span>
+  <button type="button" id="reconnect" class="primary" hidden></button>
+  <details class="checks" id="checks" hidden></details>
+  <button type="button" id="choose">Choose data file</button>
+  <button type="button" id="toggle" aria-pressed="false" hidden>Show tables</button>
+  <button type="button" id="full" hidden>Full screen</button>
+  <button type="button" id="print" hidden>Print / PDF</button>
+  <input type="file" id="picker" accept=".xlsx" hidden>
+</div>
+<div class="alert" id="error" role="alert" hidden></div>
+<section id="start">
+  <h1>Private Assets Data Requests</h1>
+  <p>Choose <b>pa_statistics.xlsx</b> from the project's <b>data</b> folder, or any workbook with your
+    <b>Statistics</b> sheet. You can also drop the file here.</p>
+  <button type="button" id="choose-start" class="primary">Choose data file</button>
+</section>
+<main id="page" hidden></main>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+"use strict";
+
+// ---------- Read .xlsx (a zip of XML files) with built-in browser features ----------
+
+class DataFileError extends Error {}
+
+/** Return a function that reads one file from a zip archive as text, or null if absent. */
+function openZip(buffer) {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const decode = (part) => new TextDecoder().decode(part);
+  // The zip index is located from a record at the end of the file.
+  let end = buffer.byteLength - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end -= 1;
+  if (end < 0) throw new Error("not a zip file");
+  const entries = new Map();
+  let at = view.getUint32(end + 16, true);
+  for (let i = view.getUint16(end + 10, true); i > 0; i -= 1) {
+    const nameLength = view.getUint16(at + 28, true);
+    entries.set(decode(bytes.subarray(at + 46, at + 46 + nameLength)), {
+      method: view.getUint16(at + 10, true),
+      size: view.getUint32(at + 20, true),
+      offset: view.getUint32(at + 42, true),
+    });
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return async (name) => {
+    const entry = entries.get(name);
+    if (!entry) return null;
+    const start = entry.offset + 30 + view.getUint16(entry.offset + 26, true)
+      + view.getUint16(entry.offset + 28, true);
+    const data = bytes.subarray(start, start + entry.size);
+    if (entry.method === 0) return decode(data);
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Response(stream).text();
+  };
+}
+
+function parseXml(text) {
+  const xml = new DOMParser().parseFromString(text, "application/xml");
+  if (xml.getElementsByTagName("parsererror").length) throw new Error("damaged XML");
+  return xml;
+}
+
+// Namespace-agnostic lookup, as Excel files may prefix their tags.
+const tags = (node, name) => [...node.getElementsByTagNameNS("*", name)];
+// Phonetic hints (rPh) are not part of the visible text.
+const richText = (node) => tags(node, "t").filter((t) => t.parentNode.localName !== "rPh")
+  .map((t) => t.textContent).join("");
+
+function cellValue(cell, strings, where) {
+  const type = cell.getAttribute("t");
+  if (type === "inlineStr") return richText(cell);
+  const value = tags(cell, "v")[0]?.textContent ?? "";
+  // A formula without a saved result would otherwise read as blank, so as zero.
+  if (tags(cell, "f").length && value === "" && type !== "str") {
+    throw new DataFileError(`${where}: the formula has no saved result; open the file in Excel and save it`);
+  }
+  if (value === "") return null;
+  if (type === "s") return strings[Number(value)];
+  if (type === "e") throw new DataFileError(`${where}: the cell shows the error ${value}`);
+  if (type === "b") return value === "1";
+  return type === "str" || type === "d" ? value : Number(value);
+}
+
+/** Return {sheets: Map(name -> rows of cells), date1904}. Row and column positions are kept. */
+async function readWorkbook(buffer) {
+  const read = openZip(buffer);
+  const book = parseXml(await read("xl/workbook.xml"));
+  const targets = new Map(tags(parseXml(await read("xl/_rels/workbook.xml.rels")), "Relationship")
+    .map((r) => [r.getAttribute("Id"), r.getAttribute("Target")]));
+  const shared = await read("xl/sharedStrings.xml");
+  const strings = shared ? tags(parseXml(shared), "si").map(richText) : [];
+  const sheets = new Map();
+  for (const sheet of tags(book, "sheet")) {
+    const name = sheet.getAttribute("name");
+    const key = name.trim().toLowerCase();
+    if (!SHEETS.includes(key)) continue;
+    const id = [...sheet.attributes].find((a) => a.localName === "id" && a.name !== "id").value;
+    const target = targets.get(id);
+    const xml = parseXml(await read(target.startsWith("/") ? target.slice(1) : `xl/${target}`));
+    const rows = [];
+    for (const cell of tags(xml, "c")) {
+      const [, letters, number] = cell.getAttribute("r").match(/^([A-Z]+)(\d+)$/);
+      const column = [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+      (rows[number - 1] ??= [])[column] = cellValue(cell, strings, `${name} cell ${letters}${number}`);
+    }
+    sheets.set(key, rows);
+  }
+  const date1904 = ["1", "true"].includes(tags(book, "workbookPr")[0]?.getAttribute("date1904"));
+  return { sheets, date1904 };
+}
+
+// ---------- Validate the figures and derive what the page shows ----------
+
+const SHEETS = ["statistics", "settings", "notes"];  // only Statistics is required
+const MAX_REQUESTORS = 6;  // number of distinguishable bar styles
+// Placeholders only: real names belong in the workbook's Settings sheet, never in this file.
+const DEFAULTS = {
+  organisation: "Example Asset Management",
+  title: "Private Assets Data Requests – Update",
+  subtitle: "Scope, volume and key statistics",
+  scale: 60,
+};
+// Blocks are found by heading, so they may move around the Statistics sheet.
+const HEADINGS = {
+  status: ["Unique Request Status", /^unique request status$/],
+  items: ["Client Data Items", /^client data items$/],
+  clarifications: ["Identified Client Data Items with clarifications", /^identified client data items with clarifications?$/],
+  adhoc: ["Identified Client Data Items without clarifications but from adhoc requests",
+    /^identified client data items without clarifications?\b/],
+  focus: ["Total In Scope Data Items - Data Items in Focus", /^total in scope data items\b/],
+  sources: ["By Data Source", /^by data source$/],
+  purposes: ["By Purpose", /^bu?y purpose$/],  // the source workbook spells it "Buy Purpose"
+};
+
+const text = (value) => String(value ?? "").trim();
+const plain = (value) => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
+const list = (value) => text(value).split(",").map((part) => part.trim()).filter(Boolean);
+const cellName = (row, column) => {
+  let letters = "";
+  for (let n = column + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  return `${letters}${row + 1}`;
+};
+
+function count(value, where) {
+  if (text(value) === "") throw new DataFileError(`${where}: a number is missing`);
+  if (typeof value !== "number") throw new DataFileError(`${where}: '${value}' is not a number`);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new DataFileError(`${where}: ${value} must be a whole number of 0 or more`);
+  }
+  return value;
+}
+
+function formatDate(value, date1904) {
+  // Excel stores dates as days since 1899-12-30 (or 1904-01-01 in some older Mac files).
+  const date = typeof value === "number"
+    ? new Date((date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)) + value * 864e5)
+    : new Date(/^\d{4}-\d\d-\d\d/.test(text(value)) ? `${text(value).slice(0, 10)}T00:00Z` : NaN);
+  if (Number.isNaN(date.getTime())) throw new DataFileError("Statistics, Report Date: enter a valid Excel date");
+  const month = date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  return `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
+}
+
+/** Read the labelled cells, single counts and pivot tables on the Statistics sheet. */
+function readStatistics(grid) {
+  const cell = (row, column) => grid[row]?.[column];
+  const where = (row, column) => `Statistics cell ${cellName(row, column)}`;
+  const found = {};
+  const beside = {};
+  grid.forEach((row, r) => row.forEach((value, c) => {
+    if (typeof value !== "string") return;
+    const label = plain(value);
+    if (label === "report date") beside.date ??= cell(r, c + 1);
+    if (/^requests? discussed in hk$/.test(label)) beside.discussed ??= [cell(r, c + 1), where(r, c + 1)];
+    for (const [key, [heading, pattern]] of Object.entries(HEADINGS)) {
+      if (!pattern.test(label)) continue;
+      // Two blocks with one heading would leave it unclear which is current.
+      if (found[key]) throw new DataFileError(`${where(r, c)}: the heading '${heading}' appears twice`);
+      found[key] = [r, c];
+    }
+  }));
+  for (const [key, [heading]] of Object.entries(HEADINGS)) {
+    if (!found[key]) throw new DataFileError(`Statistics: the heading '${heading}' is missing`);
+  }
+  if (!beside.discussed) throw new DataFileError("Statistics: the row 'Request discussed in HK' is missing");
+
+  /** Find a label below a heading, stopping at the next heading in that column. */
+  const below = (key, pattern, name) => {
+    const [top, column] = found[key];
+    const next = Object.values(found).filter(([r, c]) => c === column && r > top).map(([r]) => r);
+    const end = Math.min(grid.length, ...next);
+    for (let r = top + 1; r < end; r += 1) if (pattern.test(plain(cell(r, column)))) return [r, column];
+    throw new DataFileError(`Statistics, ${HEADINGS[key][0]}: '${name}' was not found below the heading`);
+  };
+  const single = (key) => {
+    const [r, c] = below(key, /^count of/, "Count of REF/Req #");
+    return count(cell(r + 1, c), where(r + 1, c));
+  };
+  const table = (key) => {
+    const [first, c] = below(key, /^row labels$/, "Row Labels");
+    const [last] = below(key, /^grand total$/, "Grand Total");
+    const rows = [];
+    for (let r = first + 1; r < last; r += 1) {
+      const label = text(cell(r, c));
+      const value = cell(r, c + 1);
+      // Pivot tables list "(blank)" with no count when nothing falls under it.
+      if (!label || (plain(label) === "blank" && text(value) === "")) continue;
+      rows.push({ label, count: count(value, `${where(r, c + 1)} (${label})`), at: where(r, c + 1) });
+    }
+    return { rows, total: count(cell(last, c + 1), `${where(last, c + 1)} (Grand Total)`) };
+  };
+
+  return {
+    date: beside.date,
+    discussed: count(...beside.discussed),
+    status: table("status"),
+    items: table("items"),
+    clarifications: single("clarifications"),
+    adhoc: single("adhoc"),
+    focus: single("focus"),
+    sources: table("sources"),
+    purposes: table("purposes"),
+  };
+}
+
+/** Rebuild group > purpose > requestor from the subtotals, as pasted values lose their indents. */
+function nestPurposes(rows) {
+  const filled = rows.filter((row) => row.count > 0);
+  let next = 0;
+  const children = (parent, read) => {
+    const items = [];
+    let left = parent.count;
+    while (left > 0) {
+      const child = filled[next];
+      if (!child || child.count > left) {
+        throw new DataFileError(`${parent.at} (${parent.label}): the rows below do not add up to ${parent.count}; `
+          + "refresh the pivot table and expand all of its rows");
+      }
+      next += 1;
+      items.push(read(child));
+      left -= child.count;
+    }
+    return items;
+  };
+  const groups = [];
+  while (next < filled.length) {
+    const group = filled[next];
+    next += 1;
+    groups.push({ name: group.label, count: group.count,
+      purposes: children(group, (purpose) => ({ label: purpose.label, count: purpose.count,
+        requestors: children(purpose, (r) => ({ label: r.label, count: r.count })) })) });
+  }
+  return groups;
+}
+
+function buildStatistics({ sheets, date1904 }) {
+  if (!sheets.has("statistics")) throw new DataFileError("Sheet 'Statistics' is missing");
+  const raw = readStatistics(sheets.get("statistics"));
+  const settings = new Map((sheets.get("settings") ?? []).filter(Boolean).map((row) => [plain(row[0]), row[1]]));
+  const setting = (name, fallback) => (text(settings.get(name)) ? settings.get(name) : fallback);
+  const scale = count(setting("purpose bar scale", DEFAULTS.scale), "Settings, Purpose bar scale");
+  if (scale === 0) throw new DataFileError("Settings, Purpose bar scale: must be more than 0");
+
+  const groups = nestPurposes(raw.purposes.rows);
+  const purposes = groups.flatMap((g) => g.purposes);
+  // The set order keeps each requestor's colour the same from month to month.
+  const requestors = list(settings.get("requestor order"));
+  for (const { label } of purposes.flatMap((p) => p.requestors)) {
+    if (!requestors.some((r) => plain(r) === plain(label))) requestors.push(label);
+  }
+  if (requestors.length > MAX_REQUESTORS) {
+    throw new DataFileError(`At most ${MAX_REQUESTORS} requestors are supported; found ${requestors.join(", ")}. `
+      + "Update 'Requestor order' on the Settings sheet");
+  }
+  for (const purpose of purposes) {
+    purpose.counts = requestors.map((name) =>
+      sum(purpose.requestors.filter((r) => plain(r.label) === plain(name)).map((r) => r.count)));
+  }
+
+  const dark = list(settings.get("darker bars")).map(plain);
+  // Largest first, with undetermined sources always last.
+  const sources = raw.sources.rows
+    .map(({ label, count: n }) => ({ label, count: n, strong: dark.includes(plain(label)),
+      tbd: plain(label) === "to be determined" }))
+    .sort((a, b) => a.tbd - b.tbd || b.count - a.count);
+  const identified = raw.items.rows.find((row) => plain(row.label) === "identified");
+  if (!identified) throw new DataFileError("Statistics, Client Data Items: the row 'Identified' is missing");
+
+  const stats = {
+    organisation: text(setting("organisation", DEFAULTS.organisation)),
+    title: text(setting("title", DEFAULTS.title)),
+    subtitle: text(setting("subtitle", DEFAULTS.subtitle)),
+    asAt: formatDate(raw.date, date1904),
+    requests: { total: raw.status.total, status: raw.status.rows, discussed: raw.discussed },
+    items: { total: raw.items.total, identified: identified.count, focus: raw.focus },
+    breakdown: [{ label: "Less: with clarifications", count: raw.clarifications },
+      { label: "Less: from ad-hoc requests", count: raw.adhoc }],
+    scale,
+    requestors,
+    groups,
+    sources,
+    sourceTotal: raw.sources.total,
+    notes: (sheets.get("notes") ?? []).slice(1).filter(Boolean)
+      .map((row) => ({ section: text(row[0]).toLowerCase(), heading: text(row[1]), body: text(row[2]) })),
+  };
+  stats.problems = findProblems(stats, raw);
+  return stats;
+}
+
+/** List figures that should agree but do not. They are reported, never adjusted. */
+function findProblems({ items, requests, breakdown, groups, notes }, raw) {
+  const totalled = (name, rows, total) => sum(rows.map((r) => r.count)) !== total
+    && `${name}: the rows add up to ${sum(rows.map((r) => r.count))}, but Grand Total is ${total}`;
+  const matches = (name, total) => total !== items.focus
+    && `${name} totals ${total}; data items in focus = ${items.focus}. Refresh all pivot tables and check their filters`;
+  const deducted = sum(breakdown.map((b) => b.count));
+  const gap = items.identified - deducted - items.focus;
+  return [
+    totalled("Unique Request Status", raw.status.rows, raw.status.total),
+    totalled("Client Data Items", raw.items.rows, raw.items.total),
+    totalled("By Data Source", raw.sources.rows, raw.sources.total),
+    totalled("By Purpose", groups, raw.purposes.total),
+    matches("By Data Source", raw.sources.total),
+    matches("By Purpose", raw.purposes.total),
+    gap !== 0 && `Breakdown: ${items.identified} less ${deducted} = ${items.identified - deducted}; data items in focus = ${items.focus} (difference ${gap > 0 ? "+" : ""}${gap})`,
+    requests.discussed > requests.total && `Requests discussed in HK (${requests.discussed}) exceed all requests (${requests.total})`,
+    !notes.length && "This file has no Notes sheet, so notes and definitions are not shown",
+  ].filter(Boolean);
+}
+
+// ---------- Draw the page ----------
+
+const $ = (id) => document.getElementById(id);
+let current = null;
+let showTables = false;
+
+// Workbook text is escaped before it reaches innerHTML.
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const pct = (n, total) => (total ? `${((100 * n) / total).toFixed(1)}%` : "–");
+const valueCell = (n, total) => `<span class="value"><b>${n}</b><span>(${pct(n, total)})</span></span>`;
+
+const ICONS = {
+  document: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h8M8 18h5"/>',
+  speech: '<path d="M12 3c5.5 0 9.5 3 9.5 7s-4 7-9.5 7c-1.300 0-2.500-.2-3.600-.5L3.500 20l1.300-4.800C3.300 13.900 2.500 12 2.500 10c0-4 4-7 9.500-7z"/>',
+  database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.700 3.600 3 8 3s8-1.300 8-3V5M4 9.700c0 1.700 3.600 3 8 3s8-1.300 8-3M4 14.400c0 1.700 3.600 3 8 3s8-1.300 8-3"/>',
+  target: '<circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="5.500"/><circle cx="11" cy="13" r="2"/><path d="M11 13l8-8M19 5V1.500M19 5h3.500"/>',
+  arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  warning: '<path d="M12 3L1.800 21h20.400z"/><path d="M12 10v5M12 18v.2"/>',
+  people: '<circle cx="12" cy="7" r="3"/><circle cx="4.500" cy="9" r="2.200"/><circle cx="19.500" cy="9" r="2.200"/><path d="M6.500 19v-2.500a5.500 5.500 0 0 1 11 0V19M1 18v-1.500a3.500 3.500 0 0 1 4-3.400M23 18v-1.500a3.500 3.500 0 0 0-4-3.400"/>',
+  building: '<path d="M7 22V3h10v19M7 9H2v13h20V9h-5M10.500 7h.1M13.500 7h.1M10.500 11h.1M13.500 11h.1M10.500 15h.1M13.500 15h.1M4.500 13h.1M4.500 17h.1M19.500 13h.1M19.500 17h.1M11 22v-3h2v3"/>',
+  bars: '<path d="M4 21v-6M10 21V11M16 21V7M22 21V3" stroke-width="4" stroke-linecap="butt"/>',
+};
+const icon = (name, size) =>
+  `<svg class="icon" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICONS[name]}</svg>`;
+const INFO = '<span class="dot" aria-hidden="true">i</span>';
+
+const notesFor = (stats, section) => stats.notes.filter((n) => n.section === section);
+const noteHtml = (list) => list.map((n) => `<b>${esc(n.heading)}:</b> ${esc(n.body)}`).join("<br>");
+const line = (label, value, cls = "") =>
+  `<div class="line ${cls}"><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
+
+function headline({ requests, items, breakdown }) {
+  return `<div class="kpis">
+    <section class="tile"><div class="head">${icon("document", 46)}<h2>Unique<br>Requests</h2></div>
+      <div class="big">${requests.total}</div><div class="unit">in total</div></section>
+    <section class="card"><h2>Request Status</h2>
+      ${requests.status.map((s) => line(s.label, `${s.count} (${pct(s.count, requests.total)})`)).join("")}</section>
+    <section class="plain"><div class="head">${icon("speech", 46)}<h2>Requests<br>discussed in HK</h2></div>
+      <div class="big">${requests.discussed}</div></section>
+    <section class="plain"><div class="head">${icon("database", 50)}<h2>Identified Client<br>Data Items</h2></div>
+      <div class="big pair">${items.identified} <span>/ ${items.total}</span></div>
+      <div class="unit">actual in-scope data items (${pct(items.identified, items.total)})</div></section>
+    <section class="card steps"><h2>Breakdown: ${items.identified} to ${items.focus}</h2>
+      ${line("Identified data items", items.identified)}${breakdown.map((b) => line(b.label, `(${b.count})`)).join("")}
+      ${line("Total in-scope data items", items.focus, "total")}</section>
+    <div class="arrow">${icon("arrow", 24)}</div>
+    <section class="tile"><div class="head">${icon("target", 50)}<h2>Data Items<br>in Focus</h2></div>
+      <div class="big">${items.focus}</div></section>
+  </div>`;
+}
+
+function band(stats) {
+  const counts = noteHtml(notesFor(stats, "counts"));
+  const status = notesFor(stats, "status")
+    .map((n) => `<h3>${esc(n.heading)}</h3><p>${esc(n.body)}</p>`).join("");
+  return `<div class="band"><h2>Data Items in Focus: ${stats.items.focus}</h2>
+    ${counts ? `<div class="cell">${INFO}<p>${counts}</p></div>` : ""}
+    ${status ? `<div class="cell"><div>${icon("warning", 42)}<div>${status}</div></div></div>` : ""}</div>`;
+}
+
+// Bars above the common scale get their own scale, rounded up to the next 5.
+const rowScale = (n, common) => (n > common ? Math.ceil(n / 5) * 5 : common);
+
+function purposeRow(purpose, stats) {
+  const scale = rowScale(purpose.count, stats.scale);
+  const segments = purpose.counts.map((n, i) => {
+    if (!n) return "";
+    const width = (100 * n) / scale;
+    const tip = `${stats.requestors[i]}: ${n} (${pct(n, purpose.count)} of ${purpose.label})`;
+    // Narrow segments have no room for a label; the tooltip and table still show the count.
+    return `<div class="seg s${i}" style="width:${width}%" data-tip="${esc(tip)}">${width >= 4 ? n : ""}</div>`;
+  });
+  const own = scale !== stats.scale ? `<span class="scale">Separate scale, 0–${scale}</span>` : "";
+  return `<div class="row"><span>${esc(purpose.label)}${own}</span><div class="track">${segments.join("")}</div>
+    ${valueCell(purpose.count, stats.items.focus)}</div>`;
+}
+
+function purposeChart(stats) {
+  const groups = stats.groups.map((g, i) => `<div class="group" style="flex: ${g.purposes.length} 0 auto">
+    <div class="badge ${i % 2 ? "alt" : ""}">${icon(i % 2 ? "building" : "people", 46)}<span>${esc(g.name)}</span>
+      <b>${g.count}</b><small>(${pct(g.count, stats.items.focus)})</small></div>
+    <div class="rows">${g.purposes.map((p) => purposeRow(p, stats)).join("")}</div></div>`);
+  const own = stats.groups.flatMap((g) => g.purposes).filter((p) => p.count > stats.scale)
+    .map((p) => `${p.label} (0–${rowScale(p.count, stats.scale)})`);
+  const note = own.length ? `<div class="note">${icon("bars", 34)}<p><b>Note:</b> A different scale is used for
+    ${esc(own.join(", "))} due to its significantly higher count. All other purpose bars use a common scale of
+    0–${stats.scale} for comparison.</p></div>` : "";
+  return `${groups.join("")}${note}<div class="legend"><h3>Requestor<br>category</h3>
+    <ul>${stats.requestors.map((r, i) => `<li><i class="s${i}"></i>${esc(r)}</li>`).join("")}</ul></div>`;
+}
+
+function sourceChart(stats) {
+  const max = Math.max(1, ...stats.sources.map((s) => s.count));
+  const rows = stats.sources.map((s) => {
+    const share = pct(s.count, stats.sourceTotal);
+    const bar = s.count ? `<div class="seg ${s.strong ? "strong" : ""}" style="width:${(90 * s.count) / max}%"
+      data-tip="${esc(`${s.label}: ${s.count} (${share})`)}"></div>` : "";
+    return `<div class="row ${s.tbd ? "tbd" : ""}"><span>${esc(s.label)}</span><div class="track">${bar}</div>
+      ${valueCell(s.count, stats.sourceTotal)}</div>`;
+  });
+  return `<div class="bars">${rows.join("")}</div>`;
+}
+
+function table(textHeads, numberHeads, rows) {
+  const cells = (row) => row.map((c, i) => `<td class="${i < textHeads.length ? "text" : ""}">${esc(c)}</td>`);
+  return `<div class="scroll"><table><thead><tr>${textHeads.map((h) => `<th class="text">${esc(h)}</th>`).join("")}
+    ${numberHeads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${cells(r).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+const purposeTable = (stats) => table(["Group", "Purpose"], [...stats.requestors, "Total", "Share"],
+  stats.groups.flatMap((g) => g.purposes.map((p) =>
+    [g.name, p.label, ...p.counts.map((n) => n || "–"), p.count, pct(p.count, stats.items.focus)])));
+const sourceTable = (stats) => table(["Data source"], ["Count", "Share"],
+  stats.sources.map((s) => [s.label, s.count, pct(s.count, stats.sourceTotal)]));
+
+function render(stats) {
+  const sourceNotes = notesFor(stats, "data source");
+  const [firstWord, ...otherWords] = stats.organisation.split(/\s+/).map(esc);
+  const brand = [`<b>${firstWord}</b>`, ...otherWords].join("<br>");
+  const definitions = notesFor(stats, "definition");
+  // The table view has its own column headings.
+  const caption = showTables ? "" : '<span class="value caption"><b>Items</b><b>Share</b></span>';
+  $("page").innerHTML = `<header><div class="brand">${brand}</div>
+      <div class="titles"><h1>${esc(stats.title)}</h1><p class="subtitle">${esc(stats.subtitle)}</p></div>
+      <div class="ribbon">As at ${esc(stats.asAt)}</div></header>
+    ${headline(stats)}${band(stats)}
+    <div class="columns">
+      <section class="panel"><h2>By Purpose${caption}</h2>${showTables ? purposeTable(stats) : purposeChart(stats)}</section>
+      <section class="panel source"><h2>By Data Source${caption}</h2>${showTables ? sourceTable(stats) : sourceChart(stats)}
+        ${sourceNotes.length ? `<div class="note">${INFO}<p>${noteHtml(sourceNotes)}</p></div>` : ""}
+        ${definitions.length ? `<ol class="definitions">${definitions.map((d) =>
+          `<li><h3>${esc(d.heading)}</h3>${esc(d.body)}</li>`).join("")}</ol>` : ""}</section></div>`;
+
+  // Use the official logo when logo.png sits beside this page; otherwise keep the text.
+  const logo = new Image();
+  logo.alt = stats.organisation;
+  logo.onload = () => document.querySelector(".brand").replaceChildren(logo);
+  logo.src = "logo.png";
+
+  const { problems } = stats;
+  $("checks").hidden = !problems.length;
+  $("checks").innerHTML = `<summary>⚠ ${problems.length} figure check${problems.length > 1 ? "s" : ""} to review</summary><ul>${problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`;
+  $("start").hidden = true;
+  for (const id of ["page", "toggle", "full", "print"]) $(id).hidden = false;
+  document.body.classList.add("loaded");
+  fitPage();
+}
+
+/** Scale the slide to the space available; extra data rows make it taller, so measure it. */
+function fitPage() {
+  const page = $("page");
+  if (page.hidden) return;
+  document.body.classList.toggle("full",
+    Boolean(document.fullscreenElement) || matchMedia("(display-mode: fullscreen)").matches);
+  const { style } = document.documentElement;
+  style.setProperty("--fit", 1);
+  const [width, height] = [page.offsetWidth, page.offsetHeight];
+  const box = getComputedStyle(document.body);
+  const across = document.documentElement.clientWidth - parseFloat(box.paddingLeft) * 2;
+  const down = window.innerHeight - page.getBoundingClientRect().top - window.scrollY - parseFloat(box.paddingBottom);
+  style.setProperty("--fit", Math.min(across / width, down / height) * 0.997);  // rounding allowance
+  // Printable area of A4 landscape inside 6mm margins, in CSS pixels, less a small allowance.
+  // The stacked small-screen layout says nothing about the printed size, so use the default there.
+  if (matchMedia("(min-width: 900px)").matches) {
+    style.setProperty("--print-fit", Math.min(1077 / width, 748 / height) * 0.98);
+  } else {
+    style.removeProperty("--print-fit");
+  }
+}
+
+// ---------- Open the data file and follow later saves ----------
+
+const POLL_MS = 2000;
+let handle = null;  // set only where the browser can re-read the file (Chrome, Edge)
+let lastSaved = null;
+
+function showError(message) {
+  $("error").hidden = !message;
+  // The last good figures stay on the page, so say that they are old.
+  $("error").textContent = message && current ? `${message}. Showing the last valid figures.` : message;
+}
+
+async function loadFile(file) {
+  try {
+    const buffer = await file.arrayBuffer();
+    let workbook;
+    try {
+      workbook = await readWorkbook(buffer);
+    } catch (error) {
+      if (error instanceof DataFileError) throw error;
+      throw new DataFileError(`${file.name} could not be read; check that it is a valid .xlsx file`);
+    }
+    current = buildStatistics(workbook);
+    render(current);
+    showError("");
+    $("live").textContent = `${file.name}, updated ${new Date().toLocaleTimeString()}. ${handle
+      ? "Saved changes appear automatically." : "Choose the file again after saving changes."}`;
+  } catch (error) {
+    if (!(error instanceof DataFileError)) console.error(error);
+    $("live").textContent = `${file.name} needs a fix`;
+    showError(error instanceof DataFileError ? error.message : "Unexpected problem showing the data file");
+  }
+}
+
+async function poll() {
+  const polled = handle;
+  if (polled) {
+    try {
+      const file = await polled.getFile();
+      if (polled === handle && file.lastModified !== lastSaved) {
+        lastSaved = file.lastModified;
+        await loadFile(file);
+      }
+    } catch {
+      // Excel briefly replaces the file while saving, so keep trying.
+      $("live").textContent = "Waiting for the data file…";
+      lastSaved = null;
+    }
+  }
+  setTimeout(poll, POLL_MS);
+}
+
+/** Remember the chosen file between visits; browsers without support just ask again. */
+function store(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("pa-statistics", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("files");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = action(open.result.transaction("files", mode).objectStore("files"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    };
+  });
+}
+
+function follow(newHandle) {
+  handle = newHandle;
+  lastSaved = null;
+  $("reconnect").hidden = true;
+  store("readwrite", (files) => files.put(newHandle, "data")).catch(() => {});
+}
+
+async function choose() {
+  if (!window.showOpenFilePicker) {
+    $("picker").click();
+    return;
+  }
+  try {
+    const [picked] = await window.showOpenFilePicker({
+      types: [{ description: "Excel workbook", accept: {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }],
+    });
+    follow(picked);
+  } catch (error) {
+    if (error.name !== "AbortError") $("picker").click();  // cancelled is fine; otherwise fall back
+  }
+}
+
+async function restore() {
+  if (!window.showOpenFilePicker) return;
+  const saved = await store("readonly", (files) => files.get("data")).catch(() => null);
+  if (!saved || handle) return;
+  if (await saved.queryPermission({ mode: "read" }) === "granted") {
+    follow(saved);
+    return;
+  }
+  // Browsers ask for access again after a restart, and only on a click.
+  $("reconnect").textContent = `Open ${saved.name}`;
+  $("reconnect").hidden = false;
+  $("reconnect").onclick = async () => {
+    if (await saved.requestPermission({ mode: "read" }) === "granted") follow(saved);
+  };
+}
+
+for (const id of ["choose", "choose-start"]) $(id).addEventListener("click", choose);
+$("picker").addEventListener("change", ({ target }) => {
+  if (!target.files.length) return;
+  handle = null;
+  loadFile(target.files[0]);
+  target.value = "";  // so the same file can be chosen again
+});
+$("toggle").addEventListener("click", () => {
+  showTables = !showTables;
+  $("toggle").textContent = showTables ? "Show charts" : "Show tables";
+  $("toggle").setAttribute("aria-pressed", String(showTables));
+  render(current);
+});
+$("full").addEventListener("click", () => document.documentElement.requestFullscreen());
+window.addEventListener("resize", fitPage);
+document.addEventListener("fullscreenchange", fitPage);
+$("print").addEventListener("click", () => window.print());
+
+document.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  document.body.classList.add("dragging");
+});
+document.addEventListener("dragleave", (event) => {
+  if (!event.relatedTarget) document.body.classList.remove("dragging");
+});
+document.addEventListener("drop", async (event) => {
+  event.preventDefault();
+  document.body.classList.remove("dragging");
+  const item = event.dataTransfer.items[0];
+  const file = event.dataTransfer.files[0];  // read now: the event data expires after an await
+  if (!file) return;
+  const dropped = await item?.getAsFileSystemHandle?.().catch(() => null);
+  if (dropped?.kind === "file") {
+    follow(dropped);
+  } else {
+    handle = null;
+    loadFile(file);
+  }
+});
+
+document.addEventListener("pointermove", (event) => {
+  const mark = event.target.closest?.("[data-tip]");
+  $("tip").hidden = !mark;
+  if (!mark) return;
+  $("tip").textContent = mark.dataset.tip;
+  $("tip").style.left = `${Math.min(event.clientX + 12, window.innerWidth - 270)}px`;
+  $("tip").style.top = `${event.clientY + 16}px`;
+});
+
+restore();
+poll();
+</script>
+</body>
+</html>

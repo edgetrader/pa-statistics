@@ -1,0 +1,11 @@
+# Local-only files: never commit
+CLAUDE.md
+data/
+output/
+*.csv
+*.xlsx
+.env*
+/logo.png
+
+.claude/
+.DS_Store

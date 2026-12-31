@@ -1,0 +1,43 @@
+# PA Statistics
+
+A local web page showing private assets data request statistics, driven by one Excel file.
+
+## Open the dashboard
+
+1. Double-click `dashboard.html`. Use Chrome or Edge for automatic refresh.
+2. Click **Choose data file** and pick `data/pa_statistics.xlsx`, or drop the file on the page.
+
+In Chrome and Edge the page then follows the file: save in Excel and the figures update within a few seconds. Next time, click **Open pa_statistics.xlsx** to reconnect. In Safari and Firefox, choose the file again after each save.
+
+The page is one self-contained file. It works offline and its security policy blocks network access, so the figures stay on your computer.
+
+## Fit to screen
+
+The report is a 16:9 page that scales to the window, so nothing scrolls. Click **Full screen** (or press F11 on Windows) to fill a 16:9 monitor and hide the buttons; press Esc (or F11 again) to return. Windows narrower than 900 pixels show a stacked, scrolling layout instead.
+
+## Update the figures
+
+The page reads a sheet named `Statistics`, laid out like the pivot tables in the source workbook. Use either method.
+
+**A. Paste into the data file.** In the source workbook, choose Data > Refresh All, set the report date, select the whole `Statistics` sheet and copy it. In `data/pa_statistics.xlsx`, select cell A1 of `Statistics`, choose Paste Special > Values, and save.
+
+**B. Open the source workbook directly.** Copy the `Settings` and `Notes` sheets into it once, then choose that workbook on the page. After that, refresh the pivot tables and save. A workbook encrypted by its sensitivity label cannot be read; use method A for that.
+
+| Block on `Statistics` | Used for |
+|---|---|
+| Report Date, Request discussed in HK | Date ribbon and headline |
+| Unique Request Status | Request totals and status |
+| Client Data Items | Identified and total data items |
+| Identified ... with clarifications; ... without clarifications but from adhoc requests | Breakdown |
+| Total In Scope Data Items | Data items in focus |
+| By Data Source, By Purpose (or "Buy Purpose") | Charts |
+
+Blocks are found by their headings, so they can move, but keep the heading text. Keep all By Purpose rows expanded.
+
+`Settings` holds the organisation name, title, bar scale, darker bars and requestor order. `Notes` holds the text. Change these only when the wording or requestors change. Without a `Settings` sheet the page shows a placeholder organisation, "Example Asset Management". Keep real names in the workbook, not in `dashboard.html`.
+
+**Checks.** Figures are never adjusted. If totals disagree, for example because one pivot table was not refreshed, a **figure check** button appears above the report (not in full screen or print). If a value is missing or invalid, the page names the cell and keeps the last valid figures.
+
+## Logo and printing
+
+Save the official logo as `logo.png` beside `dashboard.html` to replace the text wordmark. **Print / PDF** gives one A4 landscape page.
