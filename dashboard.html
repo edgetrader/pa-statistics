@@ -48,6 +48,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--purple); 
   text-align: center; }
 #start h1 { margin-bottom: 8px; }
 #start p { margin-bottom: 20px; color: var(--ink-soft); }
+#start #first-time { margin: 16px 0 0; }
 body.dragging { outline: 4px solid var(--red-40); outline-offset: -8px; }
 
 /* Header */
@@ -231,8 +232,9 @@ body.loaded.full .toolbar { display: none; }
 <body>
 <div class="toolbar">
   <span id="live" role="status">No data file open</span>
-  <button type="button" id="reconnect" class="primary" hidden></button>
   <details class="checks" id="checks" hidden></details>
+  <button type="button" id="default">Use default file</button>
+  <button type="button" id="reconnect" hidden></button>
   <button type="button" id="choose">Choose another file</button>
   <button type="button" id="toggle" aria-pressed="false" hidden>Show tables</button>
   <button type="button" id="full" hidden>Full screen</button>
@@ -242,9 +244,12 @@ body.loaded.full .toolbar { display: none; }
 <div class="alert" id="error" role="alert" hidden></div>
 <section id="start">
   <h1>Private Assets Data Requests</h1>
-  <p>Choose <b>pa_statistics.xlsx</b> from the project's <b>data</b> folder, or any workbook with your
-    <b>Statistics</b> sheet. You can also drop the file here.</p>
-  <button type="button" id="choose-start" class="primary">Choose data file</button>
+  <p>Use the default file, <b>data/pa_statistics.xlsx</b>, or choose any workbook with a
+    <b>Statistics</b> sheet. You can also drop a file here.</p>
+  <button type="button" id="default-start" class="primary">Use default file</button>
+  <button type="button" id="choose-start">Choose another file</button>
+  <p id="first-time" hidden>Your browser will ask you to pick <b>pa_statistics.xlsx</b> from the
+    <b>data</b> folder<span id="remembers">. It only asks the first time</span>.</p>
 </section>
 <main id="page" hidden></main>
 <div class="tip" id="tip" hidden></div>
@@ -347,6 +352,7 @@ async function readWorkbook(buffer) {
 
 const SHEETS = ["statistics", "settings", "notes"];  // only Statistics is required
 const DEFAULT_DATA = "data/pa_statistics.xlsx";  // opened first; relative to this page
+const DEFAULT_NAME = DEFAULT_DATA.split("/").pop();
 const MAX_REQUESTORS = 6;  // number of distinguishable bar styles
 // Placeholders only: real names belong in the workbook's Settings sheet, never in this file.
 const DEFAULTS = {
@@ -737,8 +743,10 @@ function fitPage() {
 // ---------- Open the data file and follow later saves ----------
 
 const POLL_MS = 2000;
+const HAS_ADDRESS = location.protocol.startsWith("http");  // false when double-clicked
 let handle = null;  // set only where the browser can re-read the file (Chrome, Edge)
 let lastSaved = null;
+let savedDefault = null;  // the default file, once the user has picked it
 let touched = false;  // a file was opened, so a slow default must not replace it
 
 function showError(message) {
@@ -802,12 +810,18 @@ function store(mode, action) {
   });
 }
 
+/** Show a file and its later saves. The default file is remembered apart from any other file. */
 function follow(newHandle) {
   touched = true;
   handle = newHandle;
   lastSaved = null;
   $("reconnect").hidden = true;
-  store("readwrite", (files) => files.put(newHandle, "data")).catch(() => {});
+  if (newHandle.name === DEFAULT_NAME) {
+    savedDefault = newHandle;
+    $("first-time").hidden = true;
+  }
+  const key = newHandle.name === DEFAULT_NAME ? "default" : "data";
+  store("readwrite", (files) => files.put(newHandle, key)).catch(() => {});
 }
 
 async function choose() {
@@ -827,37 +841,65 @@ async function choose() {
   }
 }
 
-/** Open the default workbook. Browsers allow this only when the page has a web address. */
-async function loadDefault() {
-  if (!location.protocol.startsWith("http")) return;
-  const name = DEFAULT_DATA.split("/").pop();
+/** Read the default workbook by its path. Browsers allow this only when the page has a web address. */
+async function fetchDefault() {
+  touched = false;
   try {
     const response = await fetch(DEFAULT_DATA, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const file = new File([await response.blob()], name);
-    if (!touched) await loadFile(file, "Reload the page to see a newer version.");
+    const file = new File([await response.blob()], DEFAULT_NAME);
+    if (touched) return;
+    handle = null;
+    await loadFile(file, "Click Use default file to see a newer version.");
   } catch {
     if (!touched) showError(`${DEFAULT_DATA} could not be opened; choose a data file instead`);
   }
 }
 
-async function restore() {
-  if (!window.showOpenFilePicker) return;
-  const saved = await store("readonly", (files) => files.get("data")).catch(() => null);
-  if (!saved || handle) return;
-  // With a web address the default opens first; the earlier file stays one click away.
-  if (!location.protocol.startsWith("http") && await saved.queryPermission({ mode: "read" }) === "granted") {
-    follow(saved);
+/** Open the default workbook; a double-clicked page must have it picked once first. */
+async function useDefault() {
+  if (HAS_ADDRESS) {
+    await fetchDefault();
     return;
   }
-  // Browsers ask for access again after a restart, and only on a click.
-  $("reconnect").textContent = `Open ${saved.name}`;
-  $("reconnect").hidden = false;
-  $("reconnect").onclick = async () => {
-    if (await saved.requestPermission({ mode: "read" }) === "granted") follow(saved);
-  };
+  if (savedDefault) {
+    if (await savedDefault.requestPermission({ mode: "read" }) !== "granted") return;
+    try {
+      await savedDefault.getFile();
+      follow(savedDefault);
+      return;
+    } catch {
+      savedDefault = null;  // moved or deleted, so pick it again
+    }
+  }
+  await choose();
 }
 
+/** On opening, show the default file if the browser allows it, and offer the last other file. */
+async function restore() {
+  if (HAS_ADDRESS) fetchDefault();
+  $("first-time").hidden = HAS_ADDRESS;
+  $("remembers").hidden = !window.showOpenFilePicker;  // Safari and Firefox cannot remember a file
+  if (!window.showOpenFilePicker) return;
+  const read = (key) => store("readonly", (files) => files.get(key)).catch(() => null);
+  let [main, other] = await Promise.all([read("default"), read("data")]);
+  // Earlier versions kept every file under one key.
+  if (other?.name === DEFAULT_NAME) [main, other] = [main ?? other, null];
+  savedDefault ??= main ?? null;
+  $("first-time").hidden = HAS_ADDRESS || Boolean(savedDefault);
+  if (other && !handle) {
+    $("reconnect").textContent = `Open ${other.name}`;
+    $("reconnect").hidden = false;
+    $("reconnect").onclick = async () => {
+      if (await other.requestPermission({ mode: "read" }) === "granted") follow(other);
+    };
+  }
+  // Browsers usually ask for access again after a restart, and only on a click.
+  if (HAS_ADDRESS || !savedDefault || touched) return;
+  if (await savedDefault.queryPermission({ mode: "read" }) === "granted" && !touched) follow(savedDefault);
+}
+
+for (const id of ["default", "default-start"]) $(id).addEventListener("click", useDefault);
 for (const id of ["choose", "choose-start"]) $(id).addEventListener("click", choose);
 $("picker").addEventListener("change", ({ target }) => {
   if (!target.files.length) return;
@@ -907,7 +949,6 @@ document.addEventListener("pointermove", (event) => {
   $("tip").style.top = `${event.clientY + 16}px`;
 });
 
-loadDefault();
 restore();
 poll();
 </script>
