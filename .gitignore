@@ -9,3 +9,6 @@ output/
 
 .claude/
 .DS_Store
+
+# Made-up figures only, so safe to share
+!/sample/sample_statistics.xlsx
