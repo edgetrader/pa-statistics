@@ -4,7 +4,7 @@ A local web page showing private assets data request statistics, driven by one E
 
 ## Open the dashboard
 
-Works on Windows and Mac with nothing to install. Keep `dashboard.html` and the `data` folder together, and use Chrome or Edge if you can.
+Works on Windows and Mac with nothing to install. Keep `dashboard.html` and the `data` folder together, and use an up-to-date Chrome or Edge if you can.
 
 1. Double-click `dashboard.html`.
 2. The first time on each computer, click **Connect Excel file** and select `data/pa_statistics.xlsx`. Browsers require this before a page may read a file.

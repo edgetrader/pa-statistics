@@ -749,9 +749,19 @@ function showError(message) {
   $("error").textContent = message && current ? `${message}. Showing the last valid figures.` : message;
 }
 
+/** Old browsers cannot unzip a workbook, which would otherwise look like a damaged file. */
+function canUnzip() {
+  try {
+    return Boolean(new DecompressionStream("deflate-raw"));
+  } catch {
+    return false;
+  }
+}
+
 /** Show a workbook; returns whether it was valid. */
 async function loadFile(file, hint = "") {
   try {
+    if (!canUnzip()) throw new DataFileError("This browser is too old to read Excel files; use a current Chrome or Edge");
     const buffer = await file.arrayBuffer();
     let workbook;
     try {
