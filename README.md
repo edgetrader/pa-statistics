@@ -11,7 +11,7 @@ In Chrome and Edge the page then follows the file: save in Excel and the figures
 
 The page is one self-contained file. It works offline and its security policy blocks network access, so the figures stay on your computer.
 
-To try the page without your own data, choose `sample/sample_statistics.xlsx`. Its names and figures are invented. To start your own file, copy it to `data/pa_statistics.xlsx`; the `data/` folder is never committed.
+To try the page without your own data, choose `sample/sample_statistics.xlsx`. Its names and figures are invented. To start your own file, copy it to `data/pa_statistics.xlsx`; only that workbook is committed from `data/`, everything else there is ignored.
 
 ## Fit to screen
 
