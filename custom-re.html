@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<!-- Standalone dashboard: always shows data/custom_re.xlsx. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Allow requests only to this page's own site (to read the workbook) and scripts from local files (its shipped copy), so figures cannot go elsewhere. -->
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'self'">
+<title>Custom RE Template Update</title>
+<style>
+/* Brand colours, mostly as light tints (colour mixed with white). */
+:root {
+  --red: #d31145; --red-80: #dc416a; --red-40: #eda0b5; --red-20: #f6cfda; --red-10: #fbe7ec;
+  --purple: #534e94; --purple-80: #7571a9; --purple-40: #bab8d4; --purple-20: #dddcea; --purple-10: #eeedf4;
+  --gold: #caaf78; --gold-40: #eadfc9; --gold-20: #f4efe4;
+  --silver: #d3cac3; --silver-40: #edeae7; --silver-20: #f6f4f3;
+  --ink: #333d47; --ink-soft: #5c646c; --line: #e2dcd8; --red-dark: #a80d37;
+  /* Status colours are kept apart from the brand tints. */
+  --good: #d3ebc0; --average: #fbe38e; --bad: #f2a7a3;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 8px 14px; background: var(--silver-20); color: var(--ink);
+  font: 15px/1.35 "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ol { margin: 0; }
+h2, h3 { font-weight: normal; }
+svg.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; flex: none; color: var(--red); }
+
+/* Screen-only controls */
+.toolbar, .alert, #start { max-width: 1824px; margin: 0 auto 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; }
+#live { flex: 1 1 260px; color: var(--ink-soft); }
+button { font: inherit; color: var(--purple); background: #fff; border: 1px solid var(--purple-40);
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { background: var(--purple-20); }
+button.primary { background: var(--red); border-color: var(--red); color: #fff; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.alert { background: #fff; border: 1px solid var(--red-40); border-radius: 8px; padding: 10px 14px; }
+/* The list opens over the page, so it never pushes the report off screen. */
+.checks { position: relative; }
+.checks summary { cursor: pointer; font-weight: bold; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid var(--gold); background: var(--gold-40); }
+.checks ul { position: absolute; right: 0; z-index: 3; width: 420px; max-width: 90vw; margin: 6px 0 0;
+  padding: 12px 14px 12px 30px; background: #fff; border: 1px solid var(--gold); border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(51 61 71 / .2); }
+#start { background: #fff; border: 1px solid var(--red-40); border-radius: 14px; padding: 70px 24px;
+  text-align: center; }
+#start h1 { margin-bottom: 8px; }
+#start p { margin-bottom: 20px; color: var(--ink-soft); }
+
+/* Header */
+main { background: #fff; border-radius: 12px; border-top: 6px solid var(--red); padding: 18px 26px 22px;
+  box-shadow: 0 1px 6px rgb(51 61 71 / .12); }
+header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 22px;
+  min-height: 84px; margin-bottom: 14px; }
+/* Decorative brand triangles behind the name */
+header::before, header::after { content: ""; position: absolute; top: -18px; height: 96px; }
+header::before { right: 200px; width: 520px; background: var(--red-10); clip-path: polygon(0 0, 100% 0, 56% 100%); }
+header::after { right: 330px; width: 250px; background: var(--red-20); clip-path: polygon(0 0, 100% 0, 48% 100%); }
+.titles, .brand { position: relative; z-index: 1; }
+h1 { font-size: 42px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; color: var(--red); }
+.titles { border-left: 10px solid var(--red); padding: 6px 0 6px 24px; }
+.brand { font-weight: 600; font-size: 19px; line-height: 1.15; }
+.brand b { color: var(--red); }
+.brand img { display: block; max-height: 80px; max-width: 220px; }
+
+/* Panels */
+.columns { display: grid; grid-template-columns: 0.52fr 1fr; gap: 18px; align-items: stretch; }
+.stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.panel { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; min-width: 0;
+  display: flex; flex-direction: column; }
+.panel > h2 { display: flex; align-items: center; gap: 16px; font-size: 27px; font-weight: 700; color: var(--red-dark);
+  background: var(--red-20); padding: 9px 20px; }
+.body { padding: 14px 16px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.block { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.block > h3 { font-size: 20px; color: var(--red-dark); background: var(--red-20); padding: 7px 18px; }
+.block > h3 b { font-weight: 700; }
+.with-icon { display: grid; grid-template-columns: 84px 1fr; }
+.side { background: var(--red-10); display: grid; place-items: center; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 18px; }
+th, td { padding: 5px 14px; height: 49px; border-bottom: 1px solid var(--line); text-align: center; }
+tr > * + * { border-left: 1px solid var(--line); }
+tbody tr:last-child > * { border-bottom: 0; }
+thead th { background: var(--red-10); color: var(--red-dark); font-weight: 600; line-height: 1.2; }
+thead small { display: block; font-size: 15px; font-weight: 400; }
+tbody th { font-weight: 400; }
+.name { text-align: left; }
+.overview td, .overview tbody th { height: 78px; }
+.overview .now { background: var(--red-10); }
+.overview thead .now { background: var(--red-20); }
+.label { display: flex; align-items: center; gap: 16px; line-height: 1.25; }
+.counts td, .counts tbody th { height: 60px; }
+.numbers { font-size: 21px; }
+.change { font-weight: 600; white-space: nowrap; }
+.better { color: #2b6e1f; }
+.worse { color: var(--red-dark); }
+
+/* A mark as well as a colour tells the statuses apart. */
+.chip { display: block; border-radius: 8px; padding: 5px 10px; line-height: 1.25; font-weight: 600; }
+.chip.wording { font-weight: 400; font-size: 17px; }
+.good { background: var(--good); }
+.average { background: var(--average); }
+.bad { background: var(--bad); }
+.average::before { content: "! "; font-weight: 800; }
+.bad::before { content: "✕ "; font-weight: 800; }
+.key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: space-between;
+  gap: 8px 20px; font-size: 16px; }
+.key li { display: flex; align-items: center; gap: 10px; }
+.key i { flex: none; width: 40px; height: 26px; border-radius: 6px; text-align: center; font-style: normal; line-height: 26px; }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px;
+  padding: 6px 10px; border-radius: 6px; z-index: 2; max-width: 260px; }
+
+/* 16:9 slide, scaled by fitPage() so the whole report shows without scrolling. */
+@media print, (min-width: 900px) {
+  main { width: 1824px; min-height: 1026px; margin: 0 auto; display: flex; flex-direction: column; }
+  .columns { flex: 1; }
+  .stack .panel:first-child { flex: 1; }
+}
+@media screen and (min-width: 900px) {
+  body.loaded { overflow: hidden; }
+  main { zoom: var(--fit, 1); }
+  body.loaded .alert { position: fixed; left: 14px; right: 14px; bottom: 8px; z-index: 3; margin: 0 auto; }
+}
+/* Full screen (button or F11) shows only the report. */
+body.loaded.full { padding: 0; background: #fff; }
+body.loaded.full .toolbar { display: none; }
+/* Small screens stack the sections and scroll. */
+@media screen and (max-width: 899px) {
+  .columns { grid-template-columns: 1fr; }
+  header::before, header::after { display: none; }
+}
+@media screen and (max-width: 720px) {
+  main { padding: 14px; }
+  h1 { font-size: 28px; }
+  .with-icon { grid-template-columns: 1fr; }
+  .side, .label svg { display: none; }
+  .body { padding: 10px; }
+  table { font-size: 15px; }
+  th, td { padding: 5px 8px; }
+}
+@page { size: A4 landscape; margin: 6mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { padding: 0; background: #fff; }
+  .toolbar, .alert, .tip, #start { display: none !important; }
+  main { zoom: var(--print-fit, 0.578); box-shadow: none; border-radius: 0; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <span id="live" role="status">Loading…</span>
+  <details class="checks" id="checks" hidden></details>
+  <button type="button" id="update" hidden>Update from Excel</button>
+  <button type="button" id="full" hidden>Full screen</button>
+  <button type="button" id="print" hidden>Print / PDF</button>
+</div>
+<input type="file" id="picker" accept=".xlsx" hidden>
+<div class="alert" id="error" role="alert" hidden></div>
+<section id="start" hidden>
+  <h1>Custom RE Template Update</h1>
+  <p>Select <b>custom_re.xlsx</b> in the project's <b>data</b> folder. You only need to do this once on this
+    computer; after that the page opens with your figures.</p>
+  <button type="button" id="connect" class="primary">Connect Excel file</button>
+</section>
+<main id="page" hidden></main>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+"use strict";
+
+// ---------- Read .xlsx (a zip of XML files) with built-in browser features ----------
+
+class DataFileError extends Error {}
+
+/** Return a function that reads one file from a zip archive as text, or null if absent. */
+function openZip(buffer) {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const decode = (part) => new TextDecoder().decode(part);
+  // The zip index is located from a record at the end of the file.
+  let end = buffer.byteLength - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end -= 1;
+  if (end < 0) throw new Error("not a zip file");
+  const entries = new Map();
+  let at = view.getUint32(end + 16, true);
+  for (let i = view.getUint16(end + 10, true); i > 0; i -= 1) {
+    const nameLength = view.getUint16(at + 28, true);
+    entries.set(decode(bytes.subarray(at + 46, at + 46 + nameLength)), {
+      method: view.getUint16(at + 10, true),
+      size: view.getUint32(at + 20, true),
+      offset: view.getUint32(at + 42, true),
+    });
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return async (name) => {
+    const entry = entries.get(name);
+    if (!entry) return null;
+    const start = entry.offset + 30 + view.getUint16(entry.offset + 26, true)
+      + view.getUint16(entry.offset + 28, true);
+    const data = bytes.subarray(start, start + entry.size);
+    if (entry.method === 0) return decode(data);
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Response(stream).text();
+  };
+}
+
+function parseXml(text) {
+  const xml = new DOMParser().parseFromString(text, "application/xml");
+  if (xml.getElementsByTagName("parsererror").length) throw new Error("damaged XML");
+  return xml;
+}
+
+// Namespace-agnostic lookup, as Excel files may prefix their tags.
+const tags = (node, name) => [...node.getElementsByTagNameNS("*", name)];
+// Phonetic hints (rPh) are not part of the visible text.
+const richText = (node) => tags(node, "t").filter((t) => t.parentNode.localName !== "rPh")
+  .map((t) => t.textContent).join("");
+
+function cellValue(cell, strings, where) {
+  const type = cell.getAttribute("t");
+  if (type === "inlineStr") return richText(cell);
+  const value = tags(cell, "v")[0]?.textContent ?? "";
+  // A formula without a saved result would otherwise read as blank, so as zero.
+  if (tags(cell, "f").length && value === "" && type !== "str") {
+    throw new DataFileError(`${where}: the formula has no saved result; open the file in Excel and save it`);
+  }
+  if (value === "") return null;
+  if (type === "s") return strings[Number(value)];
+  if (type === "e") throw new DataFileError(`${where}: the cell shows the error ${value}`);
+  if (type === "b") return value === "1";
+  return type === "str" || type === "d" ? value : Number(value);
+}
+
+/** Return {sheets: Map(name -> rows of cells), date1904}. Row and column positions are kept. */
+async function readWorkbook(buffer) {
+  const read = openZip(buffer);
+  const book = parseXml(await read("xl/workbook.xml"));
+  const targets = new Map(tags(parseXml(await read("xl/_rels/workbook.xml.rels")), "Relationship")
+    .map((r) => [r.getAttribute("Id"), r.getAttribute("Target")]));
+  const shared = await read("xl/sharedStrings.xml");
+  const strings = shared ? tags(parseXml(shared), "si").map(richText) : [];
+  const sheets = new Map();
+  for (const sheet of tags(book, "sheet")) {
+    const name = sheet.getAttribute("name");
+    const key = name.trim().toLowerCase();
+    if (!SHEETS.includes(key)) continue;
+    const id = [...sheet.attributes].find((a) => a.localName === "id" && a.name !== "id").value;
+    const target = targets.get(id);
+    const xml = parseXml(await read(target.startsWith("/") ? target.slice(1) : `xl/${target}`));
+    const rows = [];
+    for (const cell of tags(xml, "c")) {
+      const [, letters, number] = cell.getAttribute("r").match(/^([A-Z]+)(\d+)$/);
+      const column = [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+      (rows[number - 1] ??= [])[column] = cellValue(cell, strings, `${name} cell ${letters}${number}`);
+    }
+    sheets.set(key, rows);
+  }
+  const date1904 = ["1", "true"].includes(tags(book, "workbookPr")[0]?.getAttribute("date1904"));
+  return { sheets, date1904 };
+}
+
+// ---------- Validate the figures and derive what the page shows ----------
+
+const SHEETS = ["custom re", "settings"];  // only custom re is required
+const DEFAULT_DATA = "data/custom_re.xlsx";  // the only data file; relative to this page
+const SHIPPED_JS = "data/custom_re.js";  // the workbook's contents, rebuilt when the project is published
+const DEFAULT_NAME = DEFAULT_DATA.split("/").pop();
+// Used where the Settings sheet has no value. Real names belong in the workbook, never in this file.
+const DEFAULTS = {
+  organisation: "Example Asset Management",
+  title: "Custom RE Template – {period} Update",
+  completeness: [0.95, 0.9],  // good from, average from
+  accuracy: [1, 0.9],
+  good: "Good, No material concerns",
+  bad: "Bad, Poor, Late, Significant issue",
+};
+// Blocks are found by heading, so they may move around the sheet.
+const HEADINGS = {
+  files: ["Data Files", /^data files$/],
+  items: ["Data Items", /^data items$/],
+  quality: ["Data Quality", /^data quality$/],
+  clientItems: ["Data Items used by Clients", /^data items used by clients$/],
+};
+// Overview rows in display order: [row on the sheet, label, icon, whether a rise is good news].
+const OVERVIEW = [
+  [/^no of client requests?$/, "No. of Client Request", "people", true],
+  [/^no of gps$/, "No. of GPs", "layers", true],
+  [/^no of gp funds$/, "No. of GP Funds", "coins", true],
+  [/^missing invalid templates?$/, "Missing / Invalid Templates", "checked", false],
+  [/^no of templates? received$/, "No. of Templates Received", "copies", true],
+  [/^new gp funds$/, "New GP Funds", "plus", true],
+];
+
+const text = (value) => String(value ?? "").trim();
+const plain = (value) => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const list = (value) => text(value).split(",").map((part) => part.trim()).filter(Boolean);
+const cellName = (row, column) => {
+  let letters = "";
+  for (let n = column + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  return `${letters}${row + 1}`;
+};
+
+function count(value, where) {
+  if (text(value) === "") throw new DataFileError(`${where}: a number is missing`);
+  if (typeof value !== "number") throw new DataFileError(`${where}: '${value}' is not a number`);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new DataFileError(`${where}: ${value} must be a whole number of 0 or more`);
+  }
+  return value;
+}
+
+/** Read a share between 0% and 100%, typed as a percentage in Excel. */
+function share(value, where) {
+  if (text(value) === "") throw new DataFileError(`${where}: a percentage is missing`);
+  const typed = /^([\d.]+)\s*%$/.exec(text(value));
+  const number = typed ? Number(typed[1]) / 100 : value;
+  if (typeof number !== "number" || Number.isNaN(number)) throw new DataFileError(`${where}: '${value}' is not a percentage`);
+  if (number < 0 || number > 1) throw new DataFileError(`${where}: ${value} must be between 0% and 100%`);
+  return number;
+}
+
+/** Read the four blocks on the custom re sheet. */
+function readSheet(grid) {
+  const cell = (row, column) => grid[row]?.[column];
+  const where = (row, column) => `custom re cell ${cellName(row, column)}`;
+  const found = {};
+  grid.forEach((row, r) => row.forEach((value, c) => {
+    if (typeof value !== "string") return;
+    for (const [key, [heading, pattern]] of Object.entries(HEADINGS)) {
+      if (!pattern.test(plain(value))) continue;
+      // Two blocks with one heading would leave it unclear which is current.
+      if (found[key]) throw new DataFileError(`${where(r, c)}: the heading '${heading}' appears twice`);
+      found[key] = [r, c];
+    }
+  }));
+  for (const [key, [heading]] of Object.entries(HEADINGS)) {
+    if (!found[key]) throw new DataFileError(`custom re: the heading '${heading}' is missing`);
+  }
+
+  /** Rows below a heading, up to the first blank label. */
+  const rowsOf = (key) => {
+    const [top, column] = found[key];
+    const rows = [];
+    for (let r = top + 1; text(cell(r, column)); r += 1) rows.push(r);
+    if (!rows.length) throw new DataFileError(`custom re, ${HEADINGS[key][0]}: there are no rows below the heading`);
+    return rows;
+  };
+  /** Counts for the last two periods, which are the columns between the heading and Remarks. */
+  const counts = (key) => {
+    const [top, column] = found[key];
+    const periods = [];
+    for (let c = column + 1; text(cell(top, c)) && plain(cell(top, c)) !== "remarks"; c += 1) {
+      periods.push({ name: text(cell(top, c)), column: c });
+    }
+    if (periods.length < 2) throw new DataFileError(`custom re, ${HEADINGS[key][0]}: two period columns are needed, such as Q1 and Q2`);
+    const shown = periods.slice(-2);
+    return {
+      periods: shown.map((p) => p.name),
+      rows: rowsOf(key).map((r) => ({
+        label: text(cell(r, column)),
+        values: shown.map((p) => count(cell(r, p.column), `${where(r, p.column)} (${text(cell(r, column))}, ${p.name})`)),
+      })),
+    };
+  };
+  /** Quality rows; their columns are found by heading. */
+  const quality = (key, readAccuracy) => {
+    const [top, column] = found[key];
+    const find = (pattern, name, fallback) => {
+      for (let c = column + 1; c <= column + 8; c += 1) if (pattern.test(plain(cell(top, c)))) return c;
+      if (fallback !== undefined) return fallback;
+      throw new DataFileError(`custom re, ${HEADINGS[key][0]}: the column '${name}' is missing`);
+    };
+    const period = find(/^period$/, "Period", column + 1);  // the source sheet leaves this heading blank
+    const completeness = find(/^completeness$/, "Completeness");
+    const accuracy = find(/^accuracy/, "Accuracy");
+    const timeliness = find(/^timeliness$/, "Timeliness");
+    const remarks = find(/^remarks$/, "Remarks", null);
+    const wording = (r, c) => {
+      if (!text(cell(r, c))) throw new DataFileError(`${where(r, c)}: a rating is missing`);
+      return text(cell(r, c));
+    };
+    return rowsOf(key).map((r) => ({
+      label: text(cell(r, column)),
+      period: text(cell(r, period)),
+      completeness: share(cell(r, completeness), where(r, completeness)),
+      accuracy: readAccuracy === share ? share(cell(r, accuracy), where(r, accuracy)) : wording(r, accuracy),
+      timeliness: wording(r, timeliness),
+      remarks: remarks === null ? "" : text(cell(r, remarks)),
+    }));
+  };
+  return { files: counts("files"), items: counts("items"),
+    quality: quality("quality", share), clientItems: quality("clientItems") };
+}
+
+function buildStatistics({ sheets }) {
+  if (!sheets.has("custom re")) throw new DataFileError("Sheet 'custom re' is missing");
+  const raw = readSheet(sheets.get("custom re"));
+  const settings = new Map((sheets.get("settings") ?? []).filter(Boolean).map((row) => [plain(row[0]), row[1]]));
+  const setting = (name, fallback) => (text(settings.get(name)) ? settings.get(name) : fallback);
+  const limits = (name, [good, average]) => [
+    share(setting(`${name} good from`, good), `Settings, ${name}: good from`),
+    share(setting(`${name} average from`, average), `Settings, ${name}: average from`)];
+  const completeness = limits("completeness", DEFAULTS.completeness);
+  const accuracy = limits("template accuracy", DEFAULTS.accuracy);
+  const [good, bad] = ["good", "bad"].map((name) => list(setting(`${name} wording`, DEFAULTS[name])).map(plain));
+
+  const rateShare = (value, [from, average]) => ({ text: percent(value),
+    status: value >= from ? "good" : value >= average ? "average" : "bad" });
+  const starts = (value, words) => words.some((word) => `${plain(value)} `.startsWith(`${word} `));
+  // Wording that is neither known good nor known bad needs a follow-up.
+  const rateText = (value) => ({ text: value, status: starts(value, bad) ? "bad" : starts(value, good) ? "good" : "average" });
+
+  const quality = raw.quality.map((row) => ({ ...row, completeness: rateShare(row.completeness, completeness),
+    accuracy: rateShare(row.accuracy, accuracy), timeliness: rateText(row.timeliness) }));
+  const clientItems = raw.clientItems.map((row) => {
+    // "As good as the time file is received": an item is as timely as the file of the same period.
+    const follows = /^as good as\b/.test(plain(row.timeliness));
+    const file = quality.find((q) => plain(q.period) === plain(row.period));
+    if (follows && !file) {
+      throw new DataFileError(`custom re, ${row.label}: Data Quality has no row for period '${row.period}' to take the timeliness from`);
+    }
+    return { ...row, completeness: rateShare(row.completeness, completeness), accuracy: rateText(row.accuracy),
+      timeliness: follows ? { ...file.timeliness, tip: row.timeliness } : rateText(row.timeliness) };
+  });
+
+  const { files } = raw;
+  const overview = OVERVIEW.flatMap(([pattern, label, name, riseIsGood]) => {
+    const row = files.rows.find((f) => pattern.test(plain(f.label)));
+    return row ? [{ ...row, label, icon: name, riseIsGood }] : [];
+  });
+  // Rows starting with "-" are details of the row above; other new rows are shown last.
+  const details = files.rows.filter((f) => /^[-–]/.test(f.label));
+  overview.push(...files.rows.filter((f) => !details.includes(f) && !OVERVIEW.some(([p]) => p.test(plain(f.label))))
+    .map((f) => ({ ...f, icon: "document", riseIsGood: null })));
+
+  const [, period] = files.periods;
+  const stats = {
+    organisation: text(setting("organisation", DEFAULTS.organisation)),
+    title: text(setting("title", DEFAULTS.title)).replaceAll("{period}", period),
+    periods: files.periods,
+    overview,
+    details,
+    items: raw.items,
+    quality,
+    clientItems,
+  };
+  stats.problems = findProblems(stats);
+  return stats;
+}
+
+/** List figures that should agree but do not. They are reported, never adjusted. */
+function findProblems({ periods, overview, details, items, quality, clientItems }) {
+  const row = (rows, pattern) => rows.find((r) => pattern.test(plain(r.label)));
+  const missing = row(overview, /^missing invalid/);
+  const funds = row(overview, /^no of gp funds$/);
+  const received = row(overview, /^no of templates received$/);
+  const used = row(items.rows, /used by clients$/);
+  const latest = periods[1];
+  const itemCount = clientItems.filter((c) => plain(c.period) === plain(latest)).length;
+  const late = clientItems.filter((c) => plain(c.period) !== plain(latest));
+  const perPeriod = periods.flatMap((period, i) => {
+    const parts = details.reduce((total, d) => total + d.values[i], 0);
+    return [
+      missing && details.length && parts !== missing.values[i]
+        && `${period}: Missing and Invalid add up to ${parts}, but Missing/Invalid Templates is ${missing.values[i]}`,
+      funds && received && missing && funds.values[i] - missing.values[i] !== received.values[i]
+        && `${period}: ${funds.values[i]} GP funds less ${missing.values[i]} missing/invalid = ${funds.values[i] - missing.values[i]}, but templates received is ${received.values[i]}`,
+    ];
+  });
+  return [
+    ...perPeriod,
+    items.periods.join() !== periods.join() && `Data Items shows ${items.periods.join(" and ")}, but Data Files shows ${periods.join(" and ")}`,
+    !quality.some((q) => plain(q.period) === plain(latest)) && `Data Quality has no row for ${latest}`,
+    late.length > 0 && `Data Items used by Clients: ${late.length} row${late.length > 1 ? "s are" : " is"} not for ${latest}`,
+    used && !late.length && itemCount !== used.values[1]
+      && `${latest}: ${itemCount} data items are listed, but No of Data Items used by Clients is ${used.values[1]}`,
+  ].filter(Boolean);
+}
+
+// ---------- Draw the page ----------
+
+const $ = (id) => document.getElementById(id);
+let current = null;
+
+// Workbook text is escaped before it reaches innerHTML.
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Up to one decimal; anything short of 100% never rounds up to it. */
+function percent(value) {
+  const rounded = Math.round(value * 1000) / 10;
+  return `${value < 1 ? Math.min(rounded, 99.9) : rounded}%`;
+}
+
+const ICONS = {
+  document: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M8 11h5M8 15h8"/>',
+  people: '<circle cx="12" cy="7" r="3"/><circle cx="4.500" cy="9" r="2.200"/><circle cx="19.500" cy="9" r="2.200"/><path d="M6.500 19v-2.500a5.500 5.500 0 0 1 11 0V19M1 18v-1.500a3.500 3.500 0 0 1 4-3.400M23 18v-1.500a3.500 3.500 0 0 0-4-3.400"/>',
+  layers: '<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/>',
+  coins: '<ellipse cx="15" cy="5" rx="7" ry="3"/><path d="M8 5v4c0 1.700 3.100 3 7 3s7-1.300 7-3V5M22 9v4.500c0 1.500-2.500 2.700-6 3"/><ellipse cx="8.500" cy="14" rx="6.500" ry="2.800"/><path d="M2 14v4.500c0 1.600 2.900 2.900 6.500 2.900s6.500-1.300 6.500-2.900V14"/>',
+  checked: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M8.500 14l2.500 2.500 4.500-5"/>',
+  copies: '<path d="M10 2h6l5 5v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M15 2v6h6M8 6H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3"/>',
+  plus: '<circle cx="12" cy="12" r="10"/><path d="M12 7.500v9M7.500 12h9"/>',
+  award: '<circle cx="12" cy="9" r="7"/><path d="M12 5.500l1.100 2.300 2.500.3-1.800 1.700.4 2.500-2.200-1.200-2.200 1.200.4-2.500-1.800-1.700 2.500-.3zM8 15l-2 7 6-3 6 3-2-7"/>',
+  chart: '<path d="M2 22h20M4 22v-6h3v6M10 22V11h3v11M16 22V4h3v18"/>',
+};
+const icon = (name, size) =>
+  `<svg class="icon" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICONS[name]}</svg>`;
+const chip = ({ text: value, status, tip }, cls = "") =>
+  `<span class="chip ${status} ${cls}" data-tip="${esc(`${STATUS[status]}${tip ? `. Workbook: ${tip}` : ""}`)}">${esc(value)}</span>`;
+const STATUS = {
+  good: "Good – meets requirement",
+  average: "Average – follow-up / clarification required",
+  bad: "Bad – significant issue / action required",
+};
+
+function change({ values: [before, now], riseIsGood }) {
+  if (now === before) return '<span class="change">–</span>';
+  const rise = now > before;
+  // A fall is only bad news where a rise is not, e.g. fewer funds may simply be closures.
+  const tone = riseIsGood === null ? "" : rise === riseIsGood ? "better" : riseIsGood ? "" : "worse";
+  return `<span class="change ${tone}">${rise ? "▲ +" : "▼ −"}${Math.abs(now - before)}</span>`;
+}
+
+function overviewTable({ periods, overview, details }) {
+  const tip = periods.map((p, i) => `${p}: ${details.map((d) => `${d.label.replace(/^[-–]\s*/, "")} ${d.values[i]}`).join(", ")}`).join("; ");
+  const rows = overview.map((row) => `<tr${row.icon === "checked" && details.length ? ` data-tip="${esc(tip)}"` : ""}>
+    <th scope="row" class="name"><span class="label">${icon(row.icon, 42)}${esc(row.label)}</span></th>
+    <td class="numbers">${row.values[0]}</td><td class="numbers now">${row.values[1]}</td><td class="numbers">${change(row)}</td></tr>`);
+  return `<table class="overview"><thead><tr><th>Metric</th><th>${esc(periods[0])}</th><th class="now">${esc(periods[1])}</th>
+    <th>Δ (${esc(periods[1])} vs ${esc(periods[0])})</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+
+function itemsTable({ periods, rows }) {
+  return `<table class="counts"><thead><tr><th class="name">Data Items</th>${periods.map((p) => `<th>${esc(p)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((row) => `<tr><th scope="row" class="name">${esc(row.label.replace(/^No of\b/i, "No. of"))}</th>
+      ${row.values.map((v) => `<td class="numbers">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+function filesTable(rows) {
+  return `<table><thead><tr><th>Period</th><th>Completeness</th><th>Accuracy and Validity
+      <small>(Follow Required Standard Template)</small></th><th>Timeliness</th></tr></thead>
+    <tbody>${rows.map((row) => `<tr${row.remarks ? ` data-tip="${esc(row.remarks)}"` : ""}><td>${esc(row.period)}</td><td>${chip(row.completeness)}</td>
+      <td>${chip(row.accuracy)}</td><td>${chip(row.timeliness)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function clientItemsTable(rows) {
+  return `<table><thead><tr><th class="name">Data Item</th><th>Period</th><th>Completeness</th>
+      <th>Accuracy and Validity</th><th>Timeliness</th></tr></thead>
+    <tbody>${rows.map((row) => `<tr><th scope="row" class="name">${esc(row.label)}</th><td>${esc(row.period)}</td>
+      <td>${chip(row.completeness)}</td><td>${chip(row.accuracy, "wording")}</td><td>${chip(row.timeliness)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function render(stats) {
+  const [firstWord, ...otherWords] = stats.organisation.split(/\s+/).map(esc);
+  const brand = [`<b>${firstWord}</b>`, ...otherWords].join("<br>");
+  const block = (name, detail, sideIcon, content) => `<section class="block"><h3><b>${name}</b> – ${detail}</h3>
+    <div class="with-icon"><div class="side">${icon(sideIcon, 56)}</div><div class="scroll">${content}</div></div></section>`;
+  $("page").innerHTML = `<header><div class="titles"><h1>${esc(stats.title)}</h1></div><div class="brand">${brand}</div></header>
+    <div class="columns"><div class="stack">
+      <section class="panel"><h2>${icon("chart", 38)}Overview</h2><div class="body"><div class="block scroll">${overviewTable(stats)}</div></div></section>
+      <section class="panel"><h2>${icon("document", 38)}Data Items</h2><div class="body"><div class="block scroll">${itemsTable(stats.items)}</div></div></section>
+    </div>
+    <section class="panel"><h2>${icon("award", 40)}Data Quality</h2><div class="body">
+      ${block("Data Files", "Data File / Template Received", "document", filesTable(stats.quality))}
+      ${block("Data Items", "Data Items used by Clients", "layers", clientItemsTable(stats.clientItems))}
+      <ul class="key">${Object.entries(STATUS).map(([status, meaning]) => `<li><i class="${status}"></i>${meaning}</li>`).join("")}</ul>
+    </div></section></div>`;
+
+  // Use the official logo when logo.png sits beside this page; otherwise keep the text.
+  const logo = new Image();
+  logo.alt = stats.organisation;
+  logo.onload = () => document.querySelector(".brand").replaceChildren(logo);
+  logo.src = "logo.png";
+
+  const { problems } = stats;
+  $("checks").hidden = !problems.length;
+  $("checks").innerHTML = `<summary>⚠ ${problems.length} figure check${problems.length > 1 ? "s" : ""} to review</summary><ul>${problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`;
+  $("start").hidden = true;
+  for (const id of ["page", "full", "print"]) $(id).hidden = false;
+  document.body.classList.add("loaded");
+  fitPage();
+}
+
+/** Scale the slide to the space available; extra data rows make it taller, so measure it. */
+function fitPage() {
+  const page = $("page");
+  if (page.hidden) return;
+  document.body.classList.toggle("full",
+    Boolean(document.fullscreenElement) || matchMedia("(display-mode: fullscreen)").matches);
+  const { style } = document.documentElement;
+  style.setProperty("--fit", 1);
+  const [width, height] = [page.offsetWidth, page.offsetHeight];
+  const box = getComputedStyle(document.body);
+  const across = document.documentElement.clientWidth - parseFloat(box.paddingLeft) * 2;
+  const down = window.innerHeight - page.getBoundingClientRect().top - window.scrollY - parseFloat(box.paddingBottom);
+  style.setProperty("--fit", Math.min(across / width, down / height) * 0.997);  // rounding allowance
+  // Printable area of A4 landscape inside 6mm margins, in CSS pixels, less a small allowance.
+  // The stacked small-screen layout says nothing about the printed size, so use the default there.
+  if (matchMedia("(min-width: 900px)").matches) {
+    style.setProperty("--print-fit", Math.min(1077 / width, 748 / height) * 0.98);
+  } else {
+    style.removeProperty("--print-fit");
+  }
+}
+
+// ---------- Load the data file ----------
+
+// Opened from a folder, the page may not read the workbook itself, so it starts from a shipped copy.
+// Updating needs the user to select the workbook once; the page then keeps its figures, and in Chrome and Edge
+// its location, in this browser's own storage.
+const HAS_ADDRESS = location.protocol.startsWith("http");  // false when opened from a folder
+const POLL_MS = 2000;
+let handle = null;  // the workbook's location, where the browser can remember it (Chrome, Edge)
+let following = false;  // true once the browser allows reading it on this visit
+let lastSaved = null;
+
+function showError(message) {
+  $("error").hidden = !message;
+  // Earlier figures stay on the page, so say that they are old.
+  $("error").textContent = message && current ? `${message}. Showing the last valid figures.` : message;
+}
+
+/** Old browsers cannot unzip a workbook, which would otherwise look like a damaged file. */
+function canUnzip() {
+  try {
+    return Boolean(new DecompressionStream("deflate-raw"));
+  } catch {
+    return false;
+  }
+}
+
+/** Show a workbook; returns whether it was valid. */
+async function loadFile(file, hint = "") {
+  try {
+    if (!canUnzip()) throw new DataFileError("This browser is too old to read Excel files; use a current Chrome or Edge");
+    const buffer = await file.arrayBuffer();
+    let workbook;
+    try {
+      workbook = await readWorkbook(buffer);
+    } catch (error) {
+      if (error instanceof DataFileError) throw error;
+      throw new DataFileError(`${file.name} could not be read; check that it is a valid .xlsx file`);
+    }
+    const stats = buildStatistics(workbook);
+    render(stats);
+    current = stats;
+    showError("");
+    $("live").textContent = `Workbook saved ${new Date(file.lastModified)
+      .toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. ${hint}`;
+    return true;
+  } catch (error) {
+    if (!(error instanceof DataFileError)) console.error(error);
+    $("live").textContent = `${file.name} needs a fix`;
+    showError(error instanceof DataFileError ? error.message : "Unexpected problem showing the data file");
+    return false;
+  }
+}
+
+/** Run one request on this browser's storage. Pages in one folder share it, so this page has its own name. */
+function store(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("custom-re", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("files");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = action(open.result.transaction("files", mode).objectStore("files"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    };
+  });
+}
+const recall = (key) => store("readonly", (files) => files.get(key)).catch(() => null);
+const remember = (key, value) => store("readwrite", (files) => files.put(value, key)).catch(() => {});
+
+/** Show the workbook just read from disk and keep its figures for the next visit. */
+async function openWorkbook(file) {
+  if (file.name !== DEFAULT_NAME) {
+    showError(`This page only shows ${DEFAULT_NAME}; you selected ${file.name}`);
+    return;
+  }
+  const valid = await loadFile(file, following ? "Saved changes appear automatically."
+    : "After saving changes, click Update from Excel.");
+  if (!valid) return;
+  $("update").hidden = following;
+  await remember("copy", { buffer: await file.arrayBuffer(), saved: file.lastModified });
+}
+
+/** Follow later saves for as long as the page is open. */
+async function poll() {
+  if (following) {
+    try {
+      const file = await handle.getFile();
+      if (file.lastModified !== lastSaved) {
+        lastSaved = file.lastModified;
+        await openWorkbook(file);
+      }
+    } catch {
+      // Excel briefly replaces the file while saving, so keep trying; offer the button if it was moved.
+      $("live").textContent = "Waiting for the workbook…";
+      $("update").hidden = false;
+      lastSaved = null;
+    }
+  }
+  setTimeout(poll, POLL_MS);
+}
+
+async function pick() {
+  if (!window.showOpenFilePicker) {
+    $("picker").click();
+    return;
+  }
+  try {
+    const [picked] = await window.showOpenFilePicker({
+      id: "custom-re",  // the browser reopens the folder used last time
+      types: [{ description: "Excel workbook", accept: {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }],
+    });
+    if (picked.name === DEFAULT_NAME) {
+      handle = picked;
+      following = true;
+      lastSaved = null;  // the next poll shows it
+      await remember("default", picked);
+    } else {
+      await openWorkbook(await picked.getFile());  // explains the wrong name
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") $("picker").click();  // cancelled is fine; otherwise fall back
+  }
+}
+
+/** Read the remembered workbook again; ask for its location only if it is unknown or has moved. */
+async function update() {
+  if (handle) {
+    try {
+      if (await handle.requestPermission({ mode: "read" }) !== "granted") return;
+      await handle.getFile();
+      following = true;
+      lastSaved = null;
+      return;
+    } catch {
+      handle = null;
+      following = false;
+    }
+  }
+  await pick();
+}
+
+/** Load the copy shipped beside the workbook, or null if there is none. */
+function shippedCopy() {
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = `${SHIPPED_JS}?${Date.now()}`;  // skip any cached copy
+    script.onload = () => {
+      const { saved, data } = window.SHIPPED_COPY;
+      resolve({ saved, buffer: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer });
+    };
+    script.onerror = () => resolve(null);
+    document.head.append(script);
+  });
+}
+
+async function start() {
+  if (HAS_ADDRESS) {
+    try {
+      const response = await fetch(DEFAULT_DATA, { cache: "no-cache" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const saved = Date.parse(response.headers.get("last-modified")) || Date.now();
+      await loadFile(new File([await response.blob()], DEFAULT_NAME, { lastModified: saved }),
+        "Reload the page to see a newer version.");
+    } catch {
+      showError(`${DEFAULT_DATA} could not be opened`);
+    }
+    return;
+  }
+  const [kept, shipped, saved] = await Promise.all([recall("copy"), shippedCopy(), recall("default")]);
+  // Whichever was saved in Excel last holds the current figures.
+  const copy = kept && !(shipped?.saved > kept.saved) ? kept : shipped;
+  if (copy && !current) {
+    await loadFile(new File([copy.buffer], DEFAULT_NAME, { lastModified: copy.saved }),
+      "If it has changed since, click Update from Excel.");
+    $("update").hidden = false;
+  } else if (!copy) {
+    $("live").textContent = "No Excel file connected";
+  }
+  handle ??= saved ?? null;
+  // Some browsers keep the permission between visits; otherwise the button asks for it.
+  if (!following && await handle?.queryPermission?.({ mode: "read" }) === "granted") following = true;
+}
+
+$("connect").addEventListener("click", update);
+$("update").addEventListener("click", update);
+$("picker").addEventListener("change", async ({ target }) => {
+  if (target.files.length) await openWorkbook(target.files[0]);
+  target.value = "";  // so the same file can be selected again
+});
+$("full").addEventListener("click", () => document.documentElement.requestFullscreen());
+window.addEventListener("resize", fitPage);
+document.addEventListener("fullscreenchange", fitPage);
+$("print").addEventListener("click", () => window.print());
+
+document.addEventListener("pointermove", (event) => {
+  const mark = event.target.closest?.("[data-tip]");
+  $("tip").hidden = !mark;
+  if (!mark) return;
+  $("tip").textContent = mark.dataset.tip;
+  $("tip").style.left = `${Math.min(event.clientX + 12, window.innerWidth - 270)}px`;
+  $("tip").style.top = `${event.clientY + 16}px`;
+});
+
+start().finally(() => { $("start").hidden = Boolean(current); });  // offer connecting only if nothing loaded
+poll();
+</script>
+</body>
+</html>

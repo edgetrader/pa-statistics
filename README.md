@@ -1,6 +1,13 @@
 # PA Statistics
 
-A local web page showing private assets data request statistics, driven by one Excel file.
+Two local web pages, each driven by its own Excel file:
+
+| Page | Workbook | Shows |
+|---|---|---|
+| `dashboard.html` | `data/pa_statistics.xlsx` | Private assets data request statistics |
+| `custom-re.html` | `data/custom_re.xlsx` | Custom RE template update: counts and data quality |
+
+Both open, update and print the same way. The sections below describe `dashboard.html`; see [Custom RE page](#custom-re-page) for the other workbook.
 
 ## Open the dashboard
 
@@ -18,7 +25,7 @@ If the page is opened from a web address, it reads the workbook directly on ever
 
 The page is one self-contained file. It works offline, and its security policy allows requests only to the site it was opened from, so it cannot send figures anywhere else.
 
-`sample/sample_statistics.xlsx` has the same layout with invented names and figures. To try it or start a new file, copy it to `data/pa_statistics.xlsx`, keeping a backup of any file already there. Only that workbook and its copy are committed from `data/`, everything else there is ignored.
+`sample/sample_statistics.xlsx` has the same layout with invented names and figures. To try it or start a new file, copy it to `data/pa_statistics.xlsx`, keeping a backup of any file already there. Only the two workbooks and their copies are committed from `data/`, everything else there is ignored.
 
 ## Fit to screen
 
@@ -50,3 +57,18 @@ Blocks are found by their headings, so they can move, but keep the heading text.
 ## Logo and printing
 
 Save the official logo as `logo.png` beside `dashboard.html` to replace the text wordmark. **Print / PDF** gives one A4 landscape page.
+
+## Custom RE page
+
+Open `custom-re.html`. It reads the sheet named `custom re`, laid out like the source workbook, so you can paste that sheet's values at cell A1 (Paste Special > Values). For a new quarter, change the period names in the column headings and rows; the title and comparison follow. The page compares the last two period columns.
+
+| Block on `custom re` | Used for |
+|---|---|
+| Data Files | Overview, with the change between the two periods |
+| Data Items | Data items in templates and used by clients |
+| Data Quality | Completeness, accuracy and timeliness of the files |
+| Data Items used by Clients | The same for each data item |
+
+**Colours** follow the limits and wording on the `Settings` sheet: percentages by their "good from" and "average from" limits, text by the words it starts with. Text that matches neither list is yellow. "As good as the time file is received" takes the timeliness of that period's file.
+
+**Checks** report, for example, when GP funds less missing or invalid templates does not equal templates received.
