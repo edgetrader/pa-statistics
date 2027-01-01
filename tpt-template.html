@@ -282,7 +282,7 @@ async function readWorkbook(buffer) {
 
 // ---------- Validate the figures and derive what the page shows ----------
 
-const SHEETS = ["tpt", "settings"];  // only tpt is required
+const SHEETS = ["tpt 2", "settings"];  // only tpt 2 is required; tpt 1 is shown on the enhanced page
 const DEFAULT_DATA = "data/tpt_template.xlsx";  // the only data file; relative to this page
 const SHIPPED_JS = "data/tpt_template.js";  // the workbook's contents, rebuilt when the project is published
 const DEFAULT_NAME = DEFAULT_DATA.split("/").pop();
@@ -331,10 +331,10 @@ function share(value, where) {
   return number;
 }
 
-/** Read the two blocks on the tpt sheet that this page shows. */
+/** Read the two blocks on the tpt 2 sheet. */
 function readSheet(grid) {
   const cell = (row, column) => grid[row]?.[column];
-  const where = (row, column) => `tpt cell ${cellName(row, column)}`;
+  const where = (row, column) => `tpt 2 cell ${cellName(row, column)}`;
   const found = {};
   grid.forEach((row, r) => row.forEach((value, c) => {
     if (typeof value !== "string") return;
@@ -346,7 +346,7 @@ function readSheet(grid) {
     }
   }));
   for (const [key, [heading]] of Object.entries(HEADINGS)) {
-    if (!found[key]) throw new DataFileError(`tpt: the heading '${heading}' is missing`);
+    if (!found[key]) throw new DataFileError(`tpt 2: the heading '${heading}' is missing`);
   }
 
   /** Rows below a heading, up to the first blank label. */
@@ -354,7 +354,7 @@ function readSheet(grid) {
     const [top, column] = found[key];
     const rows = [];
     for (let r = top + 1; text(cell(r, column)); r += 1) rows.push(r);
-    if (!rows.length) throw new DataFileError(`tpt, ${HEADINGS[key][0]}: there are no rows below the heading`);
+    if (!rows.length) throw new DataFileError(`tpt 2, ${HEADINGS[key][0]}: there are no rows below the heading`);
     return rows;
   };
 
@@ -366,7 +366,7 @@ function readSheet(grid) {
       if (text(cell(top, c))) latest = c;
       else if (latest !== null) break;
     }
-    if (latest === null) throw new DataFileError("tpt, Data Items: a period column is needed, such as Q2");
+    if (latest === null) throw new DataFileError("tpt 2, Data Items: a period column is needed, such as Q2");
     return {
       period: text(cell(top, latest)),
       rows: rowsOf("items").map((r) => ({
@@ -382,7 +382,7 @@ function readSheet(grid) {
     const find = (pattern, name, fallback) => {
       for (let c = column + 1; c <= column + 10; c += 1) if (pattern.test(plain(cell(top, c)))) return c;
       if (fallback !== undefined) return fallback;
-      throw new DataFileError(`tpt, Data Items used by Clients: the column '${name}' is missing`);
+      throw new DataFileError(`tpt 2, Data Items used by Clients: the column '${name}' is missing`);
     };
     const period = find(/^period$/, "Period", column + 1);  // the source sheet leaves this heading blank
     const completeness = find(/^completeness$/, "Completeness");
@@ -414,8 +414,8 @@ function brief(value) {
 }
 
 function buildStatistics({ sheets }) {
-  if (!sheets.has("tpt")) throw new DataFileError("Sheet 'tpt' is missing");
-  const raw = readSheet(sheets.get("tpt"));
+  if (!sheets.has("tpt 2")) throw new DataFileError("Sheet 'tpt 2' is missing");
+  const raw = readSheet(sheets.get("tpt 2"));
   const settings = new Map((sheets.get("settings") ?? []).filter(Boolean).map((row) => [plain(row[0]), row[1]]));
   const setting = (name, fallback) => (text(settings.get(name)) ? settings.get(name) : fallback);
   const limits = (name, [good, average]) => [
@@ -431,6 +431,7 @@ function buildStatistics({ sheets }) {
   const rateText = (value) => ({ text: value, status: starts(value, bad) ? "bad" : starts(value, good) ? "good" : "average" });
 
   const clientItems = raw.clientItems.map((row) => ({ ...row,
+    amount: row.completeness,
     completeness: rateShare(row.completeness, completeness),
     accuracy: { ...rateText(row.accuracy), text: brief(row.accuracy), tip: row.accuracy } }));
   // Known types first, in a fixed order; any new type follows.
@@ -438,7 +439,8 @@ function buildStatistics({ sheets }) {
   const names = [...known, ...clientItems.map((c) => c.type).filter((type) => !known.some((k) => plain(k) === plain(type)))];
   const types = [...new Map(names.map((name) => [plain(name), name])).values()].map((name) => ({
     name,
-    rows: clientItems.filter((c) => plain(c.type) === plain(name)),
+    // Most complete first; the sheet lists them in another order.
+    rows: clientItems.filter((c) => plain(c.type) === plain(name)).sort((a, b) => b.amount - a.amount),
   })).filter((type) => type.rows.length);
 
   const { period } = raw.items;

@@ -110,9 +110,9 @@ tbody th { font-weight: 400; }
 .row.second { grid-template-columns: 1.25fr 1fr; }
 
 /* Waterfall: each step starts where the last one ended. */
-.fall { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: 1; }
+.fall { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 110px; grid-auto-flow: column; grid-auto-columns: 1fr; flex: 1; }
 .step { display: flex; flex-direction: column; text-align: center; font-size: 17px; line-height: 1.2; }
-.plot { position: relative; flex: 1; min-height: 210px; margin-top: 32px; border-bottom: 2px solid var(--silver); }
+.plot { position: relative; flex: 1; min-height: 186px; margin-top: 32px; border-bottom: 2px solid var(--silver); }
 .plot i { position: absolute; left: 16%; right: 16%; min-height: 4px; background: var(--red-80); }
 .total .plot i { background: var(--purple-80); border-radius: 4px 4px 0 0; }
 .last .plot i { background: var(--purple); }
@@ -122,8 +122,12 @@ tbody th { font-weight: 400; }
 .step:not(.last) .plot::after { content: ""; position: absolute; left: 84%; width: 32%; bottom: var(--level);
   border-bottom: 1px dashed var(--ink-soft); }
 .step > span { padding-top: 8px; min-height: 50px; }
+/* The split by group reads as a table under the chart. */
+.step small { font-size: 17px; line-height: 28px; border-top: 1px solid var(--line); }
+.names { justify-content: flex-end; }
+.names small { text-align: left; color: var(--ink-soft); }
 .total > span { font-weight: 600; }
-.quality th, .quality td { height: 48px; }
+.quality th, .quality td { height: 43px; }
 .matrix td { font-size: 20px; border: 2px solid #fff; border-radius: 8px; }
 .matrix th, .matrix td { height: 42px; }
 .matrix tbody th { border-bottom: 0; }
@@ -222,7 +226,8 @@ body.loaded.full .toolbar { display: none; }
 }
 @media screen and (max-width: 720px) {
   .slide { padding: 14px; }
-  .step { font-size: 13px; }
+  .step, .step small { font-size: 13px; }
+  .fall { grid-template-columns: 76px; }
   .tiles { grid-template-columns: 1fr 1fr; }
   .list, .list .chip.wording { font-size: 14px; }
   .list th, .list td { padding: 2px 6px; }
@@ -357,7 +362,7 @@ async function readWorkbook(buffer) {
 
 // ---------- Validate the figures and derive what the page shows ----------
 
-const SHEETS = ["tpt", "settings"];  // only tpt is required
+const SHEETS = ["tpt 1", "tpt 2", "settings"];  // settings is optional
 const DEFAULT_DATA = "data/tpt_template.xlsx";  // the only data file; relative to this page
 const SHIPPED_JS = "data/tpt_template.js";  // the workbook's contents, rebuilt when the project is published
 const DEFAULT_NAME = DEFAULT_DATA.split("/").pop();
@@ -369,14 +374,17 @@ const DEFAULTS = {
   good: "Good, No material concerns",
   bad: "Bad, Poor, Late, Significant issue",
 };
-// Blocks are found by heading, so they may move around the sheet.
+// Blocks are found by heading, so they may move around their sheet: [heading, pattern, sheet].
 const HEADINGS = {
-  files: ["Data Files", /^data files$/],
-  items: ["Data Items", /^data items$/],
-  quality: ["Data Quality", /^data quality$/],
-  clientItems: ["Data Items used by Clients", /^data items used by clients$/],
-  versions: ["Type of Fund and Template Version", /^type of fund and template version$/],
-  loaded: ["Type of Fund and Loaded into eFront", /^type of fund and loaded into\b/],
+  files: ["Data Files", /^data files$/, "tpt 1"],
+  fundOfOne: ["Templates from Fund of One Files", /^templates from fund of one/, "tpt 1"],
+  otherFunds: ["Templates from Other Funds Files", /^templates from other/, "tpt 1"],
+  fundOfOneVersions: ["Fund of One Template Version", /^fund of one template version$/, "tpt 1"],
+  otherVersions: ["Other Funds Template Version", /^other funds? template version$/, "tpt 1"],
+  loaded: ["Type of Fund and Loaded into eFront", /^type of fund and loaded into\b/, "tpt 1"],
+  quality: ["Data Quality", /^data quality$/, "tpt 1"],
+  items: ["Data Items", /^data items$/, "tpt 2"],
+  clientItems: ["Data Items used by Clients", /^data items used by clients$/, "tpt 2"],
 };
 // Rows needed from the Data Files block.
 const FILES = {
@@ -385,6 +393,13 @@ const FILES = {
   filesExpected: ["No of Files expected from GP", /^no of files expected/],
   filesReceived: ["No of Files received from GP", /^no of files received/],
   filesMissing: ["No of Missing Files", /^no of missing files$/],
+  filesFundOfOne: ["No of Fund of One Files", /^no of fund of one files$/],
+  filesOther: ["No of Files from Other Funds", /^no of files from other/],
+  templatesGiven: ["No of Template given to HK Finance", /^no of templates? given/],
+  filesGiven: ["No of Files given to HK Finance", /^no of files given/],
+};
+// Rows needed from each of the two template blocks.
+const TEMPLATES = {
   expected: ["No of Templates expected", /^no of templates expected$/],
   missing: ["No of Missing Templates", /^no of missing templates$/],
   invalid: ["No of Invalid Templates", /^no of invalid templates$/],
@@ -392,6 +407,8 @@ const FILES = {
   unsupported: ["No of Templates not supported by eFront", /^no of templates not supported/],
   loaded: ["No of Templates loaded into eFront", /^no of templates loaded/],
 };
+const GROUPS = [["fundOfOne", "Fund of One"], ["otherFunds", "Other Funds"]];
+const isFundOfOne = (fund) => /^funds? of one$/.test(plain(fund));
 // Data types in display order: [name on the sheet, icon]. The name in lower case is also the style.
 const TYPES = [["Date", "calendar"], ["Numerical", "hash"], ["Categorical", "bullets"], ["Text", "letters"]];
 const NO_TYPE = "Not classified";
@@ -424,36 +441,34 @@ function share(value, where) {
   return number;
 }
 
-/** Read the six blocks on the tpt sheet. */
-function readSheet(grid) {
-  const cell = (row, column) => grid[row]?.[column];
-  const where = (row, column) => `tpt cell ${cellName(row, column)}`;
+/** Read the blocks on the tpt 1 and tpt 2 sheets. */
+function readBlocks(sheets) {
   const found = {};
-  grid.forEach((row, r) => row.forEach((value, c) => {
-    if (typeof value !== "string") return;
-    for (const [key, [heading, pattern]] of Object.entries(HEADINGS)) {
-      if (!pattern.test(plain(value))) continue;
+  for (const [key, [heading, pattern, sheet]] of Object.entries(HEADINGS)) {
+    const grid = sheets.get(sheet);
+    const cell = (row, column) => grid[row]?.[column];
+    const where = (row, column) => `${sheet} cell ${cellName(row, column)}`;
+    grid.forEach((row, r) => row.forEach((value, c) => {
+      if (typeof value !== "string" || !pattern.test(plain(value))) return;
       // Two blocks with one heading would leave it unclear which is current.
       if (found[key]) throw new DataFileError(`${where(r, c)}: the heading '${heading}' appears twice`);
-      found[key] = [r, c];
-    }
-  }));
-  for (const [key, [heading]] of Object.entries(HEADINGS)) {
-    if (!found[key]) throw new DataFileError(`tpt: the heading '${heading}' is missing`);
+      found[key] = { heading, sheet, grid, cell, where, top: r, column: c, name: `${sheet}, ${heading}` };
+    }));
+    if (!found[key]) throw new DataFileError(`${sheet}: the heading '${heading}' is missing`);
   }
 
   /** Rows below a heading, up to the first blank label. */
   const rowsOf = (key) => {
-    const [top, column] = found[key];
+    const { top, column, cell, name } = found[key];
     const rows = [];
     for (let r = top + 1; text(cell(r, column)); r += 1) rows.push(r);
-    if (!rows.length) throw new DataFileError(`tpt, ${HEADINGS[key][0]}: there are no rows below the heading`);
+    if (!rows.length) throw new DataFileError(`${name}: there are no rows below the heading`);
     return rows;
   };
 
   /** Counts for the latest period, the last column before Remarks. Labels may span blank columns. */
   const counts = (key, rows) => {
-    const [top, column] = found[key];
+    const { top, column, cell, where, name } = found[key];
     let latest = null;
     let remarks = null;
     for (let c = column + 1; c <= column + 12 && remarks === null; c += 1) {
@@ -461,7 +476,7 @@ function readSheet(grid) {
       else if (text(cell(top, c))) latest = c;
       else if (latest !== null) break;
     }
-    if (latest === null) throw new DataFileError(`tpt, ${HEADINGS[key][0]}: a period column is needed, such as Q2`);
+    if (latest === null) throw new DataFileError(`${name}: a column of figures is needed, such as Count or Q2`);
     return {
       period: text(cell(top, latest)),
       rows: rows.map((r) => ({
@@ -472,33 +487,38 @@ function readSheet(grid) {
     };
   };
 
-  /** The Data Files block has blank rows inside, so it runs to the next heading in its column. */
-  const files = () => {
-    const [top, column] = found.files;
-    const next = Math.min(grid.length, ...Object.values(found).filter(([r, c]) => c === column && r > top).map(([r]) => r));
+  /** Pick the named rows from a block of counts. It may have blank rows inside, so it runs to the next heading below. */
+  const named = (key, wanted) => {
+    const { top, column, sheet, grid, cell, name } = found[key];
+    const next = Math.min(grid.length, ...Object.values(found)
+      .filter((b) => b.sheet === sheet && b.column === column && b.top > top).map((b) => b.top));
     const rows = [];
     for (let r = top + 1; r < next; r += 1) if (text(cell(r, column))) rows.push(r);
-    const block = counts("files", rows);
-    return { period: block.period, ...Object.fromEntries(Object.entries(FILES).map(([key, [label, pattern]]) => {
+    // Rows that are not needed are skipped before their figures are checked.
+    const block = counts(key, rows.filter((r) => Object.values(wanted).some(([, pattern]) => pattern.test(plain(cell(r, column))))));
+    return Object.fromEntries(Object.entries(wanted).map(([id, [label, pattern]]) => {
       const row = block.rows.find((r) => pattern.test(plain(r.label)));
-      if (!row) throw new DataFileError(`tpt, Data Files: the row '${label}' is missing`);
-      return [key, row];
-    })) };
+      if (!row) throw new DataFileError(`${name}: the row '${label}' is missing`);
+      return [id, row];
+    }));
   };
 
-  /** A pasted pivot table: fund types across, one row per label, with its own grand totals. */
-  const pivot = (key) => {
-    const [heading] = HEADINGS[key];
-    const [start, column] = found[key];
+  /**
+   * A pasted pivot table: fund types across, one row per label, with its own grand totals.
+   * A table for one fund type has a single Count column, which is also its total.
+   */
+  const pivot = (key, onlyFund) => {
+    const { heading, top: start, column, cell, where, name } = found[key];
     let top = start + 1;
     while (top <= start + 8 && plain(cell(top, column)) !== "row labels") top += 1;
-    if (top > start + 8) throw new DataFileError(`tpt, ${heading}: the 'Row Labels' heading is missing`);
+    if (top > start + 8) throw new DataFileError(`${name}: the 'Row Labels' heading is missing`);
     const columns = [];
     // Stop at the total, as another block may start in the next column.
     for (let c = column + 1; text(cell(top, c)); c += 1) {
       columns.push(c);
       if (plain(cell(top, c)) === "grand total") break;
     }
+    const single = Boolean(onlyFund) && columns.length === 1;
     const rows = [];
     for (let r = top + 1; text(cell(r, column)); r += 1) {
       // Excel leaves a pivot cell blank where there is nothing to count.
@@ -506,25 +526,28 @@ function readSheet(grid) {
       if (plain(cell(r, column)) === "grand total") break;
     }
     const totals = rows.pop();
-    if (plain(totals?.label) !== "grand total" || plain(cell(top, columns.at(-1) ?? column)) !== "grand total") {
-      throw new DataFileError(`tpt, ${heading}: the Grand Total row or column is missing`);
+    if (plain(totals?.label) !== "grand total" || (!single && plain(cell(top, columns.at(-1) ?? column)) !== "grand total")) {
+      throw new DataFileError(`${name}: the Grand Total row or column is missing`);
+    }
+    if (single) {
+      for (const row of [...rows, totals]) row.values.push(row.values[0]);
+      return { heading, funds: [onlyFund], rows, totals: totals.values };
     }
     return { heading, funds: columns.slice(0, -1).map((c) => text(cell(top, c))), rows, totals: totals.values };
   };
 
-  /** Quality of the files received, for the latest period listed. */
+  /** Quality of the files received, from the last row listed. */
   const quality = () => {
-    const [top, column] = found.quality;
+    const { top, column, cell, where, name: block } = found.quality;
     const r = rowsOf("quality").at(-1);
     const find = (pattern, name) => {
       for (let c = column + 1; c <= column + 8; c += 1) if (pattern.test(plain(cell(top, c)))) return c;
-      throw new DataFileError(`tpt, Data Quality: the column '${name}' is missing`);
+      throw new DataFileError(`${block}: the column '${name}' is missing`);
     };
-    const [period, completeness, accuracy, timeliness, remarks] = [[/^period$/, "Period"], [/^completeness$/, "Completeness"],
-      [/^accuracy/, "Accuracy"], [/^timeliness$/, "Timeliness"], [/^remarks$/, "Remarks"]].map((args) => find(...args));
+    const [completeness, accuracy, timeliness, remarks] = [[/^completeness$/, "Completeness"], [/^accuracy/, "Accuracy"],
+      [/^timeliness$/, "Timeliness"], [/^remarks$/, "Remarks"]].map((args) => find(...args));
     if (!text(cell(r, timeliness))) throw new DataFileError(`${where(r, timeliness)}: a rating is missing`);
     return {
-      period: text(cell(r, period)),
       completeness: share(cell(r, completeness), where(r, completeness)),
       accuracy: share(cell(r, accuracy), where(r, accuracy)),
       timeliness: text(cell(r, timeliness)),
@@ -534,11 +557,11 @@ function readSheet(grid) {
 
   /** One row per data item; the columns are found by heading. */
   const clientItems = () => {
-    const [top, column] = found.clientItems;
+    const { top, column, cell, where, name: block } = found.clientItems;
     const find = (pattern, name, fallback) => {
       for (let c = column + 1; c <= column + 10; c += 1) if (pattern.test(plain(cell(top, c)))) return c;
       if (fallback !== undefined) return fallback;
-      throw new DataFileError(`tpt, Data Items used by Clients: the column '${name}' is missing`);
+      throw new DataFileError(`${block}: the column '${name}' is missing`);
     };
     const period = find(/^period$/, "Period", column + 1);  // the source sheet leaves this heading blank
     const completeness = find(/^completeness$/, "Completeness");
@@ -561,13 +584,36 @@ function readSheet(grid) {
       };
     });
   };
-  return { files: files(), items: counts("items", rowsOf("items")), quality: quality(), clientItems: clientItems(),
-    versions: pivot("versions"), loaded: pivot("loaded") };
+  return {
+    files: named("files", FILES),
+    groups: GROUPS.map(([key, name]) => ({ name, ...named(key, TEMPLATES) })),
+    versions: [pivot("fundOfOneVersions", "Fund of One"), pivot("otherVersions")],
+    loaded: pivot("loaded"),
+    quality: quality(),
+    items: counts("items", rowsOf("items")),
+    clientItems: clientItems(),
+  };
+}
+
+/** Put the template version tables side by side, with the fund types in the order of the loading table. */
+function joinVersions(tables, order) {
+  const place = (fund) => (order.findIndex((name) => plain(name) === plain(fund)) + 1) || Infinity;
+  const columns = tables.flatMap((table) => table.funds.map((fund, i) => ({ fund, table, i })))
+    .sort((a, b) => (place(a.fund) === place(b.fund) ? 0 : place(a.fund) - place(b.fund)));
+  const labels = [...new Map(tables.flatMap((t) => t.rows).map((row) => [plain(row.label), row.label])).values()]
+    .sort((a, b) => a.localeCompare(b));
+  const withSum = (values) => [...values, values.reduce((a, b) => a + b, 0)];
+  const value = ({ table, i }, label) => table.rows.find((row) => plain(row.label) === plain(label))?.values[i] ?? 0;
+  return {
+    funds: columns.map((c) => c.fund),
+    rows: labels.map((label) => ({ label, values: withSum(columns.map((c) => value(c, label))) })),
+    totals: withSum(columns.map(({ table, i }) => table.totals[i])),
+  };
 }
 
 function buildStatistics({ sheets }) {
-  if (!sheets.has("tpt")) throw new DataFileError("Sheet 'tpt' is missing");
-  const raw = readSheet(sheets.get("tpt"));
+  for (const name of ["tpt 1", "tpt 2"]) if (!sheets.has(name)) throw new DataFileError(`Sheet '${name}' is missing`);
+  const raw = readBlocks(sheets);
   const settings = new Map((sheets.get("settings") ?? []).filter(Boolean).map((row) => [plain(row[0]), row[1]]));
   const setting = (name, fallback) => (text(settings.get(name)) ? settings.get(name) : fallback);
   const limits = (name, [good, average]) => [
@@ -591,18 +637,26 @@ function buildStatistics({ sheets }) {
   const names = [...known, ...clientItems.map((c) => c.type).filter((type) => !known.some((k) => plain(k) === plain(type)))];
   const types = [...new Map(names.map((name) => [plain(name), name])).values()].map((name) => ({
     name,
-    rows: clientItems.filter((c) => plain(c.type) === plain(name)),
+    // Most complete first; the sheet lists them in another order.
+    rows: clientItems.filter((c) => plain(c.type) === plain(name)).sort((a, b) => b.amount - a.amount),
   })).filter((type) => type.rows.length);
 
   const { period } = raw.items;
   const quality = { ...raw.quality, completeness: rateShare(raw.quality.completeness, completeness),
     accuracy: rateShare(raw.quality.accuracy, completeness), timeliness: rateText(raw.quality.timeliness) };
+  // The sheet splits templates into two groups; the page also shows them together.
+  const templates = Object.fromEntries(Object.keys(TEMPLATES).map((key) => [key, {
+    value: raw.groups.reduce((sum, group) => sum + group[key].value, 0),
+    remarks: raw.groups.map((group) => group[key].remarks).filter(Boolean).join("; "),
+  }]));
   const stats = {
     organisation: text(setting("organisation", DEFAULTS.organisation)),
     title: text(setting("enhanced title", DEFAULTS.title)).replaceAll("{period}", period),
     period,
-    files: raw.files,
-    versions: raw.versions,
+    files: { ...raw.files, ...templates },
+    groups: raw.groups,
+    versions: joinVersions(raw.versions, raw.loaded.funds),
+    versionTables: raw.versions,
     loaded: raw.loaded,
     quality,
     rawQuality: raw.quality,
@@ -615,8 +669,8 @@ function buildStatistics({ sheets }) {
 }
 
 /** List figures that should agree but do not. They are reported, never adjusted. */
-function findProblems({ period, files, versions, loaded, rawQuality, items, clientItems }) {
-  const n = Object.fromEntries(Object.keys(FILES).map((key) => [key, files[key].value]));
+function findProblems({ period, files, groups, versionTables, loaded, rawQuality, items, clientItems }) {
+  const n = Object.fromEntries(Object.entries(files).map(([key, row]) => [key, row.value]));
   const agree = (value, expected, message) => value !== expected && `${message} = ${expected}, but the sheet shows ${value}`;
   const pivotRow = ({ rows }, pattern) => rows.find((row) => pattern.test(plain(row.label)))?.values.at(-1) ?? 0;
   const addUp = ({ heading, funds, rows, totals }) => [
@@ -626,6 +680,23 @@ function findProblems({ period, files, versions, loaded, rawQuality, items, clie
   // The sheet rounds these two, so allow half a percentage point.
   const near = (value, part, whole, name) => whole > 0 && Math.abs(value - part / whole) > 0.0051
     && `Data Quality ${name} is ${percent(value)}, but ${part} of ${whole} is ${percent(part / whole)}`;
+  // Each group must add up by itself, agree with its version table and with its fund types in the loading table.
+  const groupChecks = groups.flatMap((group, g) => {
+    const t = Object.fromEntries(Object.keys(TEMPLATES).map((key) => [key, group[key].value]));
+    const table = versionTables[g];
+    const inGroup = (values) => values.slice(0, -1).reduce((sum, v, i) => sum + (isFundOfOne(loaded.funds[i]) === (g === 0) ? v : 0), 0);
+    const loadedRow = (pattern) => inGroup(loaded.rows.find((row) => pattern.test(plain(row.label)))?.values ?? []);
+    return [
+      agree(t.valid, t.expected - t.missing - t.invalid, `${group.name}, valid templates: expected less missing and invalid`),
+      agree(t.loaded, t.valid - t.unsupported, `${group.name}, templates loaded: valid less not supported`),
+      ...addUp(table),
+      agree(table.totals.at(-1), t.expected, `${table.heading}, total: templates expected`),
+      agree(pivotRow(table, /^invalid$/), t.invalid, `${table.heading}, Invalid: invalid templates`),
+      agree(inGroup(loaded.totals), t.valid, `Loaded by fund type, ${group.name}: valid templates`),
+      agree(loadedRow(/^yes$/), t.loaded, `Loaded by fund type, ${group.name}, Yes: templates loaded`),
+      agree(loadedRow(/^no$/), t.unsupported, `Loaded by fund type, ${group.name}, No: templates not supported`),
+    ];
+  });
   const critical = items.find((row) => /used by clients/.test(plain(row.label)));
   const late = clientItems.filter((c) => plain(c.period) !== plain(period)).length;
   const fields = clientItems.map((c) => `${plain(c.field)}|${plain(c.period)}`);
@@ -634,19 +705,14 @@ function findProblems({ period, files, versions, loaded, rawQuality, items, clie
   const untyped = clientItems.filter((c) => c.type === NO_TYPE);
   const repeated = clientItems.filter((c, i) => fields.indexOf(fields[i]) !== i);
   return [
-    files.period !== period && `Data Files shows ${files.period}, but Data Items shows ${period}`,
-    plain(rawQuality.period) !== plain(period) && `Data Quality shows ${rawQuality.period || "no period"}, but Data Items shows ${period}`,
     agree(n.filesReceived, n.filesExpected - n.filesMissing, "Files received: expected less missing"),
-    agree(n.valid, n.expected - n.missing - n.invalid, "Valid templates: expected less missing and invalid"),
-    agree(n.loaded, n.valid - n.unsupported, "Templates loaded: valid less not supported"),
+    agree(n.filesFundOfOne + n.filesOther, n.filesReceived, "Fund of One files plus other files: files received"),
+    agree(n.filesGiven, n.filesReceived, "Files given to HK Finance: files received"),
+    agree(n.templatesGiven, n.expected - n.missing, "Templates given to HK Finance: expected less missing"),
     near(rawQuality.completeness, n.filesReceived, n.filesExpected, "Completeness"),
     near(rawQuality.accuracy, n.valid, n.expected, "Accuracy"),
-    ...addUp(versions),
+    ...groupChecks,
     ...addUp(loaded),
-    agree(versions.totals.at(-1), n.expected, "Template version total: templates expected"),
-    agree(pivotRow(versions, /^invalid$/), n.invalid, "Template version, Invalid: invalid templates"),
-    agree(loaded.totals.at(-1), n.valid, "Loaded by fund type, total: valid templates"),
-    agree(pivotRow(loaded, /^yes$/), n.loaded, "Loaded by fund type, Yes: templates loaded"),
     critical && critical.value !== clientItems.length
       && `${clientItems.length} data items are listed, but ${critical.label} is ${critical.value}`,
     late > 0 && `${late} data item${late > 1 ? "s are" : " is"} not for ${period}`,
@@ -715,11 +781,11 @@ function criticalTile({ items, clientItems }) {
 
 function fileTiles(stats) {
   const { files } = stats;
-  const from = (sign, name, row, whole, unit) => tile(sign, name, row.value, whole?.value, row.remarks, unit);
+  const from = (sign, name, row, whole, note = row.remarks, unit = "") => tile(sign, name, row.value, whole?.value, note, unit);
   return `<div class="tiles">${from("people", "Client requests", files.requests)}${from("building", "GPs", files.gps)}
-    ${from("document", "Files received", files.filesReceived, files.filesExpected)}
-    ${from("checked", "Valid templates", files.valid, files.expected)}
-    ${from("load", "Loaded into eFront", files.loaded, files.valid, " valid")}${criticalTile(stats)}</div>`;
+    ${from("document", "Files received", files.filesReceived, files.filesExpected, `${files.filesFundOfOne.value} Fund of One, ${files.filesOther.value} other funds`)}
+    ${from("checked", "Valid templates", files.valid, files.expected, `${files.invalid.value} invalid, ${files.missing.value} missing`)}
+    ${from("load", "Loaded into eFront", files.loaded, files.valid, `${files.unsupported.value} not supported by eFront`, " valid")}${criticalTile(stats)}</div>`;
 }
 
 const countGood = (rows, key) => rows.filter((row) => row[key].status === "good").length;
@@ -742,29 +808,30 @@ function itemTiles(stats) {
     ${tile("clock", "Timeliness", quality.timeliness.text, null, `${follow} of ${total} items as timely as their file`)}</div>`;
 }
 
-/** How the templates expected become templates loaded. */
-function waterfall({ files }) {
+/** How the templates expected become templates loaded, with the split by group under each step. */
+function waterfall({ files, groups }) {
   const top = files.expected.value || 1;
   let level = 0;
-  const step = (kind, label, row) => {
-    const value = row.value;
+  const step = (kind, label, key) => {
+    const row = files[key];
+    const { value } = row;
     const from = kind === "loss" ? level - value : 0;
     const head = kind === "loss" ? level : value;  // the number sits above the bar
     level = kind === "loss" ? from : value;
     const at = (n) => `${Math.max(0, Math.min(100, (n / top) * 100))}%`;
     return `<li class="step ${kind}" style="--level:${at(level)}"${row.remarks ? ` data-tip="${esc(row.remarks)}"` : ""}>
       <div class="plot"><i style="bottom:${at(from)};height:${at(value)}"></i><b style="bottom:${at(head)}">${kind === "loss" && value ? "−" : ""}${value}</b></div>
-      <span>${label}</span></li>`;
+      <span>${label}</span>${groups.map((group) => `<small>${group[key].value}</small>`).join("")}</li>`;
   };
-  return `<ol class="fall">${step("total", "Expected", files.expected)}${step("loss", "Missing", files.missing)}${step("loss", "Invalid", files.invalid)}
-    ${step("total", "Valid", files.valid)}${step("loss", "Not supported<br>by eFront", files.unsupported)}${step("total last", "Loaded<br>into eFront", files.loaded)}</ol>`;
+  return `<ol class="fall"><li class="step names" aria-hidden="true">${groups.map((group) => `<small>${group.name}</small>`).join("")}</li>${step("total", "Expected", "expected")}${step("loss", "Missing", "missing")}${step("loss", "Invalid", "invalid")}
+    ${step("total", "Valid", "valid")}${step("loss", "Not supported<br>by eFront", "unsupported")}${step("total last", "Loaded<br>into eFront", "loaded")}</ol>`;
 }
 
 function qualityTable({ files, quality }) {
+  const row = (name, value) => `<tr><th scope="row" class="name">${name}</th><td>${value}</td></tr>`;
   return `<table class="quality"><tbody>
-    <tr><th scope="row" class="name">Files expected</th><td>${files.filesExpected.value}</td></tr>
-    <tr><th scope="row" class="name">Files received</th><td>${files.filesReceived.value}</td></tr>
-    <tr><th scope="row" class="name">Files missing</th><td>${files.filesMissing.value}</td></tr>
+    ${row("Files expected", files.filesExpected.value)}${row("Files missing", files.filesMissing.value)}
+    ${row("Files given to HK Finance", files.filesGiven.value)}${row("Templates given to HK Finance", files.templatesGiven.value)}
     <tr><th scope="row" class="name">Completeness</th><td>${chip(quality.completeness)}</td></tr>
     <tr><th scope="row" class="name">Accuracy <span class="note">(follows standard template)</span></th><td>${chip(quality.accuracy)}</td></tr>
     <tr><th scope="row" class="name">Timeliness</th><td>${chip(quality.timeliness)}</td></tr></tbody></table>
@@ -779,7 +846,7 @@ function versionTable({ versions: { funds, rows, totals }, files }) {
   return `<div class="scroll"><table class="matrix"><thead><tr><th class="name">Template version</th>${funds.map((f) => `<th>${esc(f)}</th>`).join("")}<th>Total</th></tr></thead>
     <tbody>${rows.map((row) => `<tr><th scope="row" class="name">${esc(row.label)}</th>${cells(row.values)}<td class="sum">${row.values.at(-1)}</td></tr>`).join("")}</tbody>
     <tfoot><tr><th scope="row">Total</th>${totals.map((v) => `<td class="sum">${v}</td>`).join("")}</tr></tfoot></table></div>
-    <p class="note">Counts all templates expected${missing ? `, including the ${missing} missing` : ""}.</p>`;
+    <p class="note">Counts all templates expected${missing ? `, including the ${missing} missing` : ""}. Other Funds above means ${esc(funds.filter((f) => !isFundOfOne(f)).join(" and "))}.</p>`;
 }
 
 /** Valid templates loaded and not loaded, by fund type. */

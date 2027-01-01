@@ -77,14 +77,14 @@ Open `custom-re.html`. It reads the sheet named `custom re`, laid out like the s
 
 ## TPT Template page
 
-Open `tpt-template.html`. It reads the sheet named `tpt`, laid out like the source workbook, so you can paste that sheet's values at cell A1 (Paste Special > Values). For a new quarter, change the period in the Data Items heading and in the rows; the title follows.
+Open `tpt-template.html`. The workbook has two sheets laid out like the source workbook, `tpt 1` (files and templates) and `tpt 2` (data items), so you can paste each sheet's values at cell A1 (Paste Special > Values). This page reads `tpt 2` only. For a new quarter, change the period in the Data Items heading and in the rows of `tpt 2`; the titles follow. `tpt 1` shows no period, so remember to update both sheets.
 
-| Block on `tpt` | Used for |
+| Block on `tpt 2` | Used for |
 |---|---|
 | Data Items | Data items in templates and critical data items |
-| Data Items used by Clients | The list, grouped by Data Type, and the counts by data type |
+| Data Items used by Clients | The list, grouped by Data Type with the most complete items first, and the counts by data type |
 
-The other blocks (Data Files, Data Quality and the two fund type tables) are shown on the enhanced page below.
+The blocks on `tpt 1` are shown on the enhanced page below.
 
 **Names and comments** are shortened for display: field numbers and underscores are dropped, "Around 3.4k" becomes "~3.4k", and a comment stops at a line break or at ", where" or ", while". "…" marks a shortened comment; point at it to read the full text.
 
@@ -96,11 +96,11 @@ The other blocks (Data Files, Data Quality and the two fund type tables) are sho
 
 Open `tpt-enhanced.html`. It uses the same workbook as `tpt-template.html`, so there is one file to maintain. Switch views with the buttons at the top right or the left and right arrow keys; **Print / PDF** gives both, one page each.
 
-| View | Shows | Blocks on `tpt` |
+| View | Shows | Blocks |
 |---|---|---|
-| Files and templates | Key figures, templates from expected to loaded, file quality, template version and loading by fund type | Data Files, Data Quality, both fund type tables |
-| Data items | Counts by data type and requirement, then every critical item with its full comment | Data Items, Data Items used by Clients |
+| Files and templates | Key figures, templates from expected to loaded (in total, for Fund of One and for other funds), file quality, template version and loading by fund type | All blocks on `tpt 1` |
+| Data items | Counts by data type and requirement, then every critical item with its full comment | Both blocks on `tpt 2` |
 
-Paste both pivot tables with their headings, `Row Labels` and Grand Total row and column. The title comes from an optional `Enhanced title` row on `Settings`; without it the page uses "TPT Template – {period} Update". File completeness and accuracy use the same colour limits as the data items.
+Paste the pivot tables with their headings, `Row Labels` and Grand Total row and column; the Fund of One version table needs only its Count column. The page adds Fund of One and other funds together for its totals. The title comes from an optional `Enhanced title` row on `Settings`; without it the page uses "TPT Template – {period} Update". File completeness and accuracy use the same colour limits as the data items.
 
-**Checks** also compare the blocks: files and templates against missing, invalid and unsupported counts, pivot totals against Data Files, quality percentages against the counts, and the period of each block.
+**Checks** also compare the blocks: expected less missing, invalid and unsupported templates for each group; Fund of One plus other files against files received; files and templates given to HK Finance; each pivot table against its own totals and its group; and the quality percentages against the counts (accuracy is valid templates as a share of templates expected).
