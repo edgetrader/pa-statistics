@@ -105,42 +105,53 @@ tbody th { font-weight: 400; }
 .track { display: flex; height: 8px; border-radius: 4px; background: var(--silver-40); overflow: hidden; }
 .track i { background: var(--purple-80); }
 .tile .note { margin-top: auto; padding-top: 7px; font-size: 14px; line-height: 1.2; }
-.row { display: grid; gap: 16px; }
-.row.first { grid-template-columns: 2.1fr 1fr; margin-bottom: 16px; }
-.row.second { grid-template-columns: 1.25fr 1fr; }
+/* Figures that cover every file, so they stay above the two groups. */
+.strip { display: flex; align-items: center; gap: 12px 30px; flex-wrap: wrap; margin-bottom: 14px; padding: 8px 20px;
+  border: 1px solid var(--line); border-left: 6px solid var(--gold); border-radius: 10px; font-size: 17px; }
+.strip h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+.strip > span { display: flex; align-items: center; gap: 9px; }
+.strip .chip { padding: 2px 12px; }
+.strip .note { margin-left: auto; }
+/* One section per group, built alike so they can be compared. */
+.groups { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
+.groups .panel { border-color: var(--accent); }
+.groups .panel > h2 { font-size: 24px; }
+.groups .panel > h2 small { margin-left: auto; font-size: 17px; font-weight: 400; }
+.groups h3 { font-size: 17px; font-weight: 600; color: var(--ink-soft); }
+.groups h3 small { font-size: 15px; font-weight: 400; }
+.parts { display: grid; gap: 26px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--silver); }
+.parts > div { display: flex; flex-direction: column; min-width: 0; }
+.parts h3 { margin-bottom: 6px; }
+.parts { grid-template-columns: 1fr 330px; }
 
-/* Waterfall: each step starts where the last one ended. */
-.fall { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 110px; grid-auto-flow: column; grid-auto-columns: 1fr; flex: 1; }
+/* Waterfall: each step starts where the last one ended. All bars are --bar wide, whatever their label. */
+.fall { --bar: 84px; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: 1; }
 .step { display: flex; flex-direction: column; text-align: center; font-size: 17px; line-height: 1.2; }
 .plot { position: relative; flex: 1; min-height: 186px; margin-top: 32px; border-bottom: 2px solid var(--silver); }
-.plot i { position: absolute; left: 16%; right: 16%; min-height: 4px; background: var(--red-80); }
+.plot i { position: absolute; left: calc(50% - var(--bar) / 2); width: var(--bar); min-height: 4px; background: var(--red-80); }
 .total .plot i { background: var(--purple-80); border-radius: 4px 4px 0 0; }
 .last .plot i { background: var(--purple); }
 .plot b { position: absolute; left: 0; right: 0; font-size: 26px; padding-bottom: 2px; }
-.loss b { color: var(--red-dark); }
+.loss i + b { color: var(--red-dark); }
 /* Carries the level across to the next step. */
-.step:not(.last) .plot::after { content: ""; position: absolute; left: 84%; width: 32%; bottom: var(--level);
+.step:not(.last) .plot::after { content: ""; position: absolute; left: calc(50% + var(--bar) / 2); width: calc(100% - var(--bar)); bottom: var(--level);
   border-bottom: 1px dashed var(--ink-soft); }
-.step > span { padding-top: 8px; min-height: 50px; }
-/* The split by group reads as a table under the chart. */
-.step small { font-size: 17px; line-height: 28px; border-top: 1px solid var(--line); }
-.names { justify-content: flex-end; }
-.names small { text-align: left; color: var(--ink-soft); }
+.step > span { padding-top: 8px; white-space: nowrap; }
 .total > span { font-weight: 600; }
-.quality th, .quality td { height: 43px; }
-.matrix td { font-size: 20px; border: 2px solid #fff; border-radius: 8px; }
-.matrix th, .matrix td { height: 42px; }
+.matrix td { font-size: 18px; border: 2px solid #fff; border-radius: 8px; }
+.matrix { font-size: 17px; }
+.matrix th, .matrix td { height: 30px; padding: 1px 10px; }
 .matrix tbody th { border-bottom: 0; }
 .matrix .sum { font-weight: 700; background: var(--silver-20); }
 .matrix tfoot th { text-align: left; font-weight: 600; background: var(--silver-20); }
 /* Loaded and not loaded, by fund type */
-.bars { list-style: none; margin: 0; padding: 0; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
-.bars li { display: grid; grid-template-columns: 150px 1fr 160px; gap: 14px; align-items: center; font-size: 18px; }
-.bars .bar { display: flex; gap: 2px; }
-.bars .bar i { height: 34px; min-width: 26px; display: grid; place-items: center; font-style: normal; font-weight: 700; border-radius: 4px; }
+.bars { list-style: none; margin: 0; padding: 0; flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; }
+.bars li { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; font-size: 17px; }
+.bars .bar { grid-column: 1 / -1; display: flex; gap: 2px; }
+.bars .bar i { height: 26px; min-width: 26px; display: grid; place-items: center; font-style: normal; font-weight: 700; border-radius: 4px; }
 .yes { background: var(--purple); color: #fff; }
 .no { background: var(--gold); color: var(--ink); }
-.swatches { display: flex; gap: 24px; font-size: 16px; padding-top: 6px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px; padding-top: 6px; }
 .swatches span { display: flex; align-items: center; gap: 8px; }
 .swatches i { width: 18px; height: 18px; border-radius: 4px; }
 
@@ -205,7 +216,11 @@ tbody th { font-weight: 400; }
 /* 16:9 slide, scaled by fitPage() so the whole report shows without scrolling. */
 @media print, (min-width: 900px) {
   .slide { width: 1824px; min-height: 1026px; margin: 0 auto; display: flex; flex-direction: column; }
-  .row.first, .slide > .panel { flex: 1; }
+  .groups, .slide > .panel { flex: 1; }
+  /* Both groups share their rows, so the charts and their labels line up whatever the tables below hold. */
+  .groups { grid-template-rows: auto auto 1fr auto; row-gap: 0; }
+  .groups .panel { display: grid; grid-row: span 4; grid-template: subgrid / minmax(0, 1fr); }
+  .groups .body { display: grid; grid-row: span 3; grid-template: subgrid / minmax(0, 1fr); }
 }
 @media screen and (min-width: 900px) {
   body.loaded { overflow: hidden; }
@@ -218,7 +233,8 @@ body.loaded.full { padding: 0; background: #fff; }
 body.loaded.full .toolbar { display: none; }
 /* Small screens stack the sections and scroll. */
 @media screen and (max-width: 899px) {
-  .row.first, .row.second { grid-template-columns: 1fr; }
+  .groups { grid-template-columns: 1fr; }
+  .strip .note { margin-left: 0; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
   header { flex-wrap: wrap; }
   .views { order: 3; margin: 0; }
@@ -226,12 +242,13 @@ body.loaded.full .toolbar { display: none; }
 }
 @media screen and (max-width: 720px) {
   .slide { padding: 14px; }
-  .step, .step small { font-size: 13px; }
-  .fall { grid-template-columns: 76px; }
+  .step { font-size: 13px; }
+  .fall { --bar: 44px; }
+  .groups .panel > h2 { flex-wrap: wrap; }
   .tiles { grid-template-columns: 1fr 1fr; }
   .list, .list .chip.wording { font-size: 14px; }
   .list th, .list td { padding: 2px 6px; }
-  .bars li { grid-template-columns: 90px 1fr 80px; font-size: 14px; }
+  .groups .parts { grid-template-columns: 1fr; }
   h1 { font-size: 28px; }
   .body { padding: 10px; }
   table { font-size: 15px; }
@@ -595,22 +612,6 @@ function readBlocks(sheets) {
   };
 }
 
-/** Put the template version tables side by side, with the fund types in the order of the loading table. */
-function joinVersions(tables, order) {
-  const place = (fund) => (order.findIndex((name) => plain(name) === plain(fund)) + 1) || Infinity;
-  const columns = tables.flatMap((table) => table.funds.map((fund, i) => ({ fund, table, i })))
-    .sort((a, b) => (place(a.fund) === place(b.fund) ? 0 : place(a.fund) - place(b.fund)));
-  const labels = [...new Map(tables.flatMap((t) => t.rows).map((row) => [plain(row.label), row.label])).values()]
-    .sort((a, b) => a.localeCompare(b));
-  const withSum = (values) => [...values, values.reduce((a, b) => a + b, 0)];
-  const value = ({ table, i }, label) => table.rows.find((row) => plain(row.label) === plain(label))?.values[i] ?? 0;
-  return {
-    funds: columns.map((c) => c.fund),
-    rows: labels.map((label) => ({ label, values: withSum(columns.map((c) => value(c, label))) })),
-    totals: withSum(columns.map(({ table, i }) => table.totals[i])),
-  };
-}
-
 function buildStatistics({ sheets }) {
   for (const name of ["tpt 1", "tpt 2"]) if (!sheets.has(name)) throw new DataFileError(`Sheet '${name}' is missing`);
   const raw = readBlocks(sheets);
@@ -655,7 +656,6 @@ function buildStatistics({ sheets }) {
     period,
     files: { ...raw.files, ...templates },
     groups: raw.groups,
-    versions: joinVersions(raw.versions, raw.loaded.funds),
     versionTables: raw.versions,
     loaded: raw.loaded,
     quality,
@@ -780,12 +780,13 @@ function criticalTile({ items, clientItems }) {
 }
 
 function fileTiles(stats) {
-  const { files } = stats;
+  const { files, groups } = stats;
+  const split = (key) => groups.map((group) => `${group[key].value} ${group.name}`).join(", ");
   const from = (sign, name, row, whole, note = row.remarks, unit = "") => tile(sign, name, row.value, whole?.value, note, unit);
   return `<div class="tiles">${from("people", "Client requests", files.requests)}${from("building", "GPs", files.gps)}
-    ${from("document", "Files received", files.filesReceived, files.filesExpected, `${files.filesFundOfOne.value} Fund of One, ${files.filesOther.value} other funds`)}
-    ${from("checked", "Valid templates", files.valid, files.expected, `${files.invalid.value} invalid, ${files.missing.value} missing`)}
-    ${from("load", "Loaded into eFront", files.loaded, files.valid, `${files.unsupported.value} not supported by eFront`, " valid")}${criticalTile(stats)}</div>`;
+    ${from("document", "Files received", files.filesReceived, files.filesExpected, `${files.filesFundOfOne.value} Fund of One, ${files.filesOther.value} Other Funds`)}
+    ${from("checked", "Valid templates", files.valid, files.expected, split("valid"))}
+    ${from("load", "Loaded into eFront", files.loaded, files.valid, split("loaded"), " valid")}${criticalTile(stats)}</div>`;
 }
 
 const countGood = (rows, key) => rows.filter((row) => row[key].status === "good").length;
@@ -808,56 +809,67 @@ function itemTiles(stats) {
     ${tile("clock", "Timeliness", quality.timeliness.text, null, `${follow} of ${total} items as timely as their file`)}</div>`;
 }
 
-/** How the templates expected become templates loaded, with the split by group under each step. */
-function waterfall({ files, groups }) {
-  const top = files.expected.value || 1;
+/** How the templates expected in one group become templates loaded, on a scale of its own. */
+function waterfall(group) {
+  const top = group.expected.value || 1;
   let level = 0;
   const step = (kind, label, key) => {
-    const row = files[key];
+    const row = group[key];
     const { value } = row;
     const from = kind === "loss" ? level - value : 0;
     const head = kind === "loss" ? level : value;  // the number sits above the bar
     level = kind === "loss" ? from : value;
     const at = (n) => `${Math.max(0, Math.min(100, (n / top) * 100))}%`;
     return `<li class="step ${kind}" style="--level:${at(level)}"${row.remarks ? ` data-tip="${esc(row.remarks)}"` : ""}>
-      <div class="plot"><i style="bottom:${at(from)};height:${at(value)}"></i><b style="bottom:${at(head)}">${kind === "loss" && value ? "−" : ""}${value}</b></div>
-      <span>${label}</span>${groups.map((group) => `<small>${group[key].value}</small>`).join("")}</li>`;
+      <div class="plot">${value ? `<i style="bottom:${at(from)};height:${at(value)}"></i>` : ""}<b style="bottom:${at(head)}">${kind === "loss" && value ? "−" : ""}${value}</b></div>
+      <span>${label}</span></li>`;
   };
-  return `<ol class="fall"><li class="step names" aria-hidden="true">${groups.map((group) => `<small>${group.name}</small>`).join("")}</li>${step("total", "Expected", "expected")}${step("loss", "Missing", "missing")}${step("loss", "Invalid", "invalid")}
-    ${step("total", "Valid", "valid")}${step("loss", "Not supported<br>by eFront", "unsupported")}${step("total last", "Loaded<br>into eFront", "loaded")}</ol>`;
+  return `<ol class="fall">${step("total", "Expected", "expected")}${step("loss", "Missing", "missing")}${step("loss", "Invalid", "invalid")}
+    ${step("total", "Valid", "valid")}${step("loss", "Not supported", "unsupported")}${step("total last", "Loaded", "loaded")}</ol>`;
 }
 
-function qualityTable({ files, quality }) {
-  const row = (name, value) => `<tr><th scope="row" class="name">${name}</th><td>${value}</td></tr>`;
-  return `<table class="quality"><tbody>
-    ${row("Files expected", files.filesExpected.value)}${row("Files missing", files.filesMissing.value)}
-    ${row("Files given to HK Finance", files.filesGiven.value)}${row("Templates given to HK Finance", files.templatesGiven.value)}
-    <tr><th scope="row" class="name">Completeness</th><td>${chip(quality.completeness)}</td></tr>
-    <tr><th scope="row" class="name">Accuracy <span class="note">(follows standard template)</span></th><td>${chip(quality.accuracy)}</td></tr>
-    <tr><th scope="row" class="name">Timeliness</th><td>${chip(quality.timeliness)}</td></tr></tbody></table>
-    <p class="note">${esc(quality.remarks)}</p>`;
+/** Figures the sheet gives for all files together. */
+function qualityStrip({ files, quality }) {
+  const item = (name, value) => `<span>${name} ${value}</span>`;
+  const bold = (row) => `<b>${row.value}</b>`;
+  return `<section class="strip"><h2>${icon("award", 24)}All files</h2>
+    ${item("Given to HK Finance", `<span>${bold(files.filesGiven)} files, ${bold(files.templatesGiven)} templates</span>`)}
+    ${item("Completeness", chip(quality.completeness))}${item("Accuracy", chip(quality.accuracy))}${item("Timeliness", chip(quality.timeliness))}
+    <p class="note">${esc(quality.remarks)}</p></section>`;
 }
 
-/** Template versions by fund type; a deeper tint means more templates. */
-function versionTable({ versions: { funds, rows, totals }, files }) {
+/** Template versions in one group; a deeper tint means more templates. */
+function versionTable({ funds, rows, totals }) {
   const most = Math.max(1, ...rows.flatMap((row) => row.values.slice(0, -1)));
   const cells = (values) => values.slice(0, -1).map((v) => `<td style="background:rgb(83 78 148 / ${v ? 0.06 + 0.34 * (v / most) : 0})">${v || "–"}</td>`).join("");
-  const missing = files.missing.value;
-  return `<div class="scroll"><table class="matrix"><thead><tr><th class="name">Template version</th>${funds.map((f) => `<th>${esc(f)}</th>`).join("")}<th>Total</th></tr></thead>
-    <tbody>${rows.map((row) => `<tr><th scope="row" class="name">${esc(row.label)}</th>${cells(row.values)}<td class="sum">${row.values.at(-1)}</td></tr>`).join("")}</tbody>
-    <tfoot><tr><th scope="row">Total</th>${totals.map((v) => `<td class="sum">${v}</td>`).join("")}</tr></tfoot></table></div>
-    <p class="note">Counts all templates expected${missing ? `, including the ${missing} missing` : ""}. Other Funds above means ${esc(funds.filter((f) => !isFundOfOne(f)).join(" and "))}.</p>`;
+  // A total column would only repeat the figures of a single fund type.
+  const total = (value) => (funds.length > 1 ? value : "");
+  return `<div class="scroll"><table class="matrix"><thead><tr><th class="name">Version</th>${funds.map((f) => `<th>${esc(f)}</th>`).join("")}${total("<th>Total</th>")}</tr></thead>
+    <tbody>${rows.map((row) => `<tr><th scope="row" class="name">${esc(row.label)}</th>${cells(row.values)}${total(`<td class="sum">${row.values.at(-1)}</td>`)}</tr>`).join("")}</tbody>
+    <tfoot><tr><th scope="row">Total</th>${totals.slice(0, funds.length > 1 ? undefined : -1).map((v) => `<td class="sum">${v}</td>`).join("")}</tr></tfoot></table></div>`;
 }
 
-/** Valid templates loaded and not loaded, by fund type. */
-function loadedBars({ loaded: { funds, rows, totals } }) {
+/** Valid templates loaded and not loaded, for the fund types of one group. */
+function loadedBars({ funds, rows, totals }, inGroup) {
   const values = (pattern) => rows.find((row) => pattern.test(plain(row.label)))?.values ?? totals.map(() => 0);
   const [yes, no] = [values(/^yes$/), values(/^no$/)];
-  const most = Math.max(1, ...totals.slice(0, -1));
+  const shown = funds.map((fund, i) => ({ fund, yes: yes[i], no: no[i], total: totals[i] })).filter(({ fund }) => inGroup(fund));
+  const most = Math.max(1, ...shown.map((row) => row.total));
   const part = (cls, value) => (value ? `<i class="${cls}" style="${width(value, most)}">${value}</i>` : "");
-  return `<ul class="bars">${funds.map((fund, i) => `<li><span>${esc(fund)}</span><span class="bar">${part("yes", yes[i])}${part("no", no[i])}</span>
-      <span><b>${yes[i]}</b> of ${totals[i]} loaded</span></li>`).join("")}</ul>
-    <div class="swatches"><span><i class="yes"></i>Loaded (${yes.at(-1)})</span><span><i class="no"></i>Not supported by eFront (${no.at(-1)})</span></div>`;
+  return `<ul class="bars">${shown.map((row) => `<li><span>${esc(row.fund)}</span><span><b>${row.yes}</b> of ${row.total} loaded</span>
+      <span class="bar">${part("yes", row.yes)}${part("no", row.no)}</span></li>`).join("")}</ul>
+    <div class="swatches"><span><i class="yes"></i>Loaded</span><span><i class="no"></i>Not supported by eFront</span></div>`;
+}
+
+/** Everything about one group of templates: from expected to loaded, versions and loading by fund type. */
+function groupSection({ files, groups, versionTables, loaded }, g) {
+  const group = groups[g];
+  const received = [files.filesFundOfOne, files.filesOther][g].value;
+  return `<section class="panel ${["purple fundofone", "otherfunds"][g]}"><h2>${icon(["document", "layers"][g], 26)}${group.name}
+      <small><b>${received}</b> files received · <b>${group.loaded.value}</b> of <b>${group.expected.value}</b> templates loaded</small></h2>
+    <div class="body"><h3>Templates: from expected to loaded into eFront</h3>${waterfall(group)}
+      <div class="parts"><div><h3>Template version${group.missing.value ? ` <small>(includes the ${group.missing.value} missing)</small>` : ""}</h3>${versionTable(versionTables[g])}</div>
+        <div><h3>Valid templates loaded into eFront</h3>${loadedBars(loaded, (fund) => isFundOfOne(fund) === (g === 0))}</div></div></div></section>`;
 }
 
 function meter({ text: value, status }, amount) {
@@ -898,11 +910,8 @@ function render(stats) {
   const slide = (view, content) => `<article class="slide" id="view-${view}"><header><div class="titles"><h1>${esc(stats.title)}</h1><p>${messages[view]}</p></div>
     <nav class="views" aria-label="Views">${VIEWS.map(([key, name]) => `<button type="button" data-view="${key}" aria-pressed="${key === view}">${name}</button>`).join("")}</nav>
     <div class="brand">${brand}</div></header>${content}</article>`;
-  $("page").innerHTML = slide("overview", `${fileTiles(stats)}
-      <div class="row first">${panel("", "chart", "Templates: from expected to loaded", waterfall(stats))}
-        ${panel("gold", "award", "Files and their quality", qualityTable(stats))}</div>
-      <div class="row second">${panel("purple", "layers", "Template version by fund type", versionTable(stats))}
-        ${panel("purple", "load", "Loaded into eFront by fund type", loadedBars(stats))}</div>`)
+  $("page").innerHTML = slide("overview", `${fileTiles(stats)}${qualityStrip(stats)}
+      <div class="groups">${stats.groups.map((_, g) => groupSection(stats, g)).join("")}</div>`)
     + slide("items", `${itemTiles(stats)}<section class="panel"><div class="body"><div class="scroll items">${listTable(stats)}</div></div></section>`);
   showView(currentView());
 
