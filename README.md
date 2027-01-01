@@ -8,6 +8,7 @@ Four local web pages driven by Excel files:
 | `custom-re.html` | `data/custom_re.xlsx` | Custom RE template update: counts and data quality |
 | `tpt-template.html` | `data/tpt_template.xlsx` | TPT template: critical data items by data type |
 | `tpt-enhanced.html` | `data/tpt_template.xlsx` | TPT template: all statistics in the workbook, in two views |
+| `tpt_enhanced_v2.html` | `data/tpt_template.xlsx` | TPT template for management updates: river charts of the templates, and the data items |
 
 All open, update and print the same way. The sections below describe `dashboard.html`; see [Custom RE page](#custom-re-page) and [TPT Template page](#tpt-template-page) for the other workbooks.
 
@@ -104,3 +105,11 @@ Open `tpt-enhanced.html`. It uses the same workbook as `tpt-template.html`, so t
 Paste the pivot tables with their headings, `Row Labels` and Grand Total row and column; the Fund of One version table needs only its Count column. The key figures add both groups together. Each section has its own chart scale, so compare the numbers across sections, not the bar heights. The title comes from an optional `Enhanced title` row on `Settings`; without it the page uses "TPT Template – {period} Update". File completeness and accuracy use the same colour limits as the data items.
 
 **Checks** also compare the blocks: expected less missing, invalid and unsupported templates for each group; Fund of One plus other files against files received; files and templates given to HK Finance; each pivot table against its own totals and its group; and the quality percentages against the counts (accuracy is valid templates as a share of templates expected).
+
+## TPT Template enhanced page, version 2
+
+Open `tpt_enhanced_v2.html`. It reads the same workbook and has the same **Data items** view as `tpt-enhanced.html`. In **Files and templates**, Fund of One and Other Funds each show a one-sentence message, four key numbers and a river chart from fund type to template version to outcome. Point at a block or stream to highlight its path.
+
+Streams are grey until the outcome is known, then purple (loaded), gold (not supported) or red (invalid or missing). Each chart has its own scale.
+
+The workbook gives outcomes by fund type, not by version. Where a fund type has more than one outcome and several versions, the page takes the smaller outcomes from the most used version, and a note under the chart lists each number placed this way.

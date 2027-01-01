@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<!-- Standalone dashboard: shows data/tpt_template.xlsx for management: river charts of the templates, and the data items. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Allow requests only to this page's own site (to read the workbook) and scripts from local files (its shipped copy), so figures cannot go elsewhere. -->
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file:; img-src 'self' file: data:; connect-src 'self'">
+<title>TPT Template Enhanced V2</title>
+<style>
+/* Brand colours, mostly as light tints (colour mixed with white). */
+:root {
+  --red: #d31145; --red-80: #dc416a; --red-40: #eda0b5; --red-20: #f6cfda; --red-10: #fbe7ec;
+  --purple: #534e94; --purple-80: #7571a9; --purple-40: #bab8d4; --purple-20: #dddcea; --purple-10: #eeedf4;
+  --gold: #caaf78; --gold-40: #eadfc9; --gold-20: #f4efe4;
+  --silver: #d3cac3; --silver-40: #edeae7; --silver-20: #f6f4f3;
+  --ink: #333d47; --ink-soft: #5c646c; --line: #e2dcd8; --red-dark: #a80d37;
+  /* Status colours are kept apart from the brand tints. */
+  --good: #e6f2dc; --average: #f9e7a8; --bad: #f6cfda;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 8px 14px; background: var(--silver-20); color: var(--ink);
+  font: 15px/1.35 "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ol { margin: 0; }
+h2, h3 { font-weight: normal; }
+svg.icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; flex: none; color: var(--red); }
+
+/* Screen-only controls */
+.toolbar, .alert, #start { max-width: 1824px; margin: 0 auto 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; }
+#live { flex: 1 1 260px; color: var(--ink-soft); }
+button { font: inherit; color: var(--purple); background: #fff; border: 1px solid var(--purple-40);
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { background: var(--purple-20); }
+button.primary { background: var(--red); border-color: var(--red); color: #fff; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.alert { background: #fff; border: 1px solid var(--red-40); border-radius: 8px; padding: 10px 14px; }
+/* The list opens over the page, so it never pushes the report off screen. */
+.checks { position: relative; }
+.checks summary { cursor: pointer; font-weight: bold; padding: 6px 12px; border-radius: 6px;
+  border: 1px solid var(--gold); background: var(--gold-40); }
+.checks ul { position: absolute; right: 0; z-index: 3; width: 420px; max-width: 90vw; margin: 6px 0 0;
+  padding: 12px 14px 12px 30px; background: #fff; border: 1px solid var(--gold); border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(51 61 71 / .2); }
+#start { background: #fff; border: 1px solid var(--red-40); border-radius: 14px; padding: 70px 24px;
+  text-align: center; }
+#start h1 { margin-bottom: 8px; }
+#start p { margin-bottom: 20px; color: var(--ink-soft); }
+
+/* Each view is one slide. */
+.slide { background: #fff; border-radius: 12px; border-top: 6px solid var(--red); padding: 14px 26px 18px;
+  box-shadow: 0 1px 6px rgb(51 61 71 / .12); }
+header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 22px;
+  min-height: 70px; margin-bottom: 12px; }
+/* Decorative brand triangles behind the name */
+header::before, header::after { content: ""; position: absolute; top: -14px; height: 84px; }
+header::before { right: 200px; width: 520px; background: var(--silver-20); clip-path: polygon(0 0, 100% 0, 56% 100%); }
+header::after { right: 330px; width: 250px; background: var(--red-10); clip-path: polygon(0 0, 100% 0, 48% 100%); }
+.titles, .brand, .views { position: relative; z-index: 1; }
+h1 { font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; color: var(--red); }
+.titles p { font-size: 18px; color: var(--ink-soft); }
+.titles { border-left: 6px solid var(--red); padding: 2px 0 2px 22px; }
+/* Switches between the views, also in full screen, where the toolbar is hidden. */
+.views { display: flex; gap: 4px; margin-left: auto; margin-right: 20px; padding: 4px; border-radius: 10px;
+  background: #fff; border: 1px solid var(--line); }
+.views button { border: 0; font-size: 17px; padding: 8px 18px; color: var(--ink); }
+.views [aria-pressed=true] { background: var(--purple); color: #fff; font-weight: 600; }
+.brand { font-weight: 600; font-size: 19px; line-height: 1.15; }
+.brand b { color: var(--red); }
+.brand img { display: block; max-height: 80px; max-width: 220px; }
+
+/* Panels */
+.panel { --accent: var(--red); --tint: var(--red-10); border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; background: #fff; min-width: 0; display: flex; flex-direction: column; }
+.panel.gold { --accent: var(--gold); --tint: var(--gold-20); }
+.panel.purple { --accent: var(--purple-80); --tint: var(--purple-10); }
+.panel > h2 { display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 600;
+  background: var(--tint); box-shadow: inset 6px 0 var(--accent); padding: 8px 22px; }
+.panel.purple > h2 svg { color: var(--purple); }
+.body { padding: 10px 22px 14px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 18px; }
+th, td { padding: 5px 14px; height: 51px; border-bottom: 1px solid var(--line); text-align: center; }
+/* Horizontal rules only, so the eye follows each row. */
+tbody tr:last-child > * { border-bottom: 0; }
+thead th { height: 44px; background: var(--silver-20); font-size: 16px; font-weight: 600; line-height: 1.2;
+  border-bottom: 1px solid var(--silver); }
+thead small { display: block; font-size: 14px; font-weight: 400; color: var(--ink-soft); }
+tbody th { font-weight: 400; }
+.name { text-align: left; }
+.note { font-size: 16px; color: var(--ink-soft); }
+.now { font-weight: 700; color: var(--red-dark); }
+
+/* View 1: key figures */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.tile { border: 1px solid var(--line); border-top: 4px solid var(--accent, var(--red)); border-radius: 10px;
+  padding: 10px 18px 12px; display: flex; flex-direction: column; }
+.tile h2 { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
+.tile .figure { font-size: 40px; line-height: 1.2; font-weight: 700; }
+.tile .figure small { font-size: 19px; font-weight: 400; color: var(--ink-soft); }
+.track { display: flex; height: 8px; border-radius: 4px; background: var(--silver-40); overflow: hidden; }
+.track i { background: var(--purple-80); }
+.tile .note { margin-top: auto; padding-top: 7px; font-size: 14px; line-height: 1.2; }
+/* Figures that cover every file, so they stay above the two groups. */
+.strip { display: flex; align-items: center; gap: 12px 30px; flex-wrap: wrap; margin-bottom: 14px; padding: 8px 20px;
+  border: 1px solid var(--line); border-left: 6px solid var(--gold); border-radius: 10px; font-size: 17px; }
+.strip h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+.strip > span { display: flex; align-items: center; gap: 9px; }
+.strip .chip { padding: 2px 12px; }
+.strip .note { margin-left: auto; }
+/* One section per group, built alike so they can be compared. */
+.groups { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
+.groups .panel { border-color: var(--accent); }
+.groups .panel > h2 { font-size: 24px; }
+.groups .panel > h2 small { margin-left: auto; font-size: 17px; font-weight: 400; }
+/* The message first, then the numbers, then the chart that explains them. */
+.message { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.steps { list-style: none; margin: 12px 0 14px; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.steps li { padding: 8px 14px; border-radius: 8px; background: var(--silver-20); font-size: 16px; line-height: 1.2; color: var(--ink-soft); }
+.steps b { display: block; font-size: 30px; line-height: 1.15; color: var(--ink); }
+
+/* River: grey until the outcome is known, then one colour per outcome. Drawn in fixed units and scaled as a whole. */
+.river { display: block; width: 100%; height: auto; font-family: inherit; }
+.river text { fill: var(--ink); }
+.river .stage { font-size: 16px; font-weight: 600; fill: var(--ink-soft); }
+.river .label { font-size: 18px; paint-order: stroke; stroke: rgb(255 255 255 / .9); stroke-width: 5px; stroke-linejoin: round; }
+.river .value { font-size: 25px; font-weight: 700; }
+.river .share { font-size: 15px; fill: var(--ink-soft); }
+.river .link { fill: var(--tone); opacity: .42; }
+.river .node { fill: var(--tone); }
+.river .empty { fill: none; stroke: var(--tone); stroke-width: 1.5; }
+.t-open { --tone: #b9b0a9; }
+.t-block { --tone: var(--ink); }
+.t-loaded { --tone: var(--purple); }
+.t-unsupported { --tone: #c39a4e; }
+.t-problem { --tone: var(--red); }
+/* Pointing at a block or stream brings out what belongs to it. */
+.focus .link { opacity: .12; }
+.focus .link.hot { opacity: .7; }
+
+/* Completeness as a bar, so gaps are seen before the numbers are read. */
+.meter { display: grid; grid-template-columns: 1fr 58px; gap: 8px; align-items: center; font-weight: 600; text-align: right; }
+.meter .track { height: 12px; border-radius: 3px; }
+.meter .good { background: #9cc487; box-shadow: none; }
+.meter .average { background: #e3b93c; box-shadow: none; }
+.meter .bad { background: var(--red-80); box-shadow: none; }
+.meter i::before { content: none; }
+
+/* View 2: the list. A heading row per data type carries its totals, under the columns they belong to. */
+.items { flex: 1; }
+#view-items .body { padding: 8px 22px; }
+/* Slightly shorter tiles leave the list its room. */
+#view-items .tile { padding: 7px 18px 8px; }
+#view-items .figure { font-size: 34px; }
+#view-items .tiles { margin-bottom: 14px; }
+.list { height: 100%; font-size: 17px; }
+.list th, .list td { height: 24px; padding: 1px 14px; line-height: 1.15; }
+.list thead th { height: 34px; font-size: 16px; }
+.list thead th:nth-child(1) { width: 25.5%; }
+.list thead th:nth-child(2) { width: 7.5%; }
+.list thead th:nth-child(3) { width: 11.5%; }
+.list tbody .name { padding-left: 50px; }
+.list tbody tr:last-child > * { border-bottom: 0; }
+.list .group > * { height: 28px; border-bottom: 0; background: var(--type-tint); font-size: 16px; }
+.list .group .name { padding-left: 16px; box-shadow: inset 5px 0 var(--type); }
+.list .group td.name { padding-left: 26px; box-shadow: none; }
+.list .group .label { font-size: 17px; font-weight: 600; }
+.list .group .label .note { font-weight: 400; }
+/* The legend sits in the heading of the column it explains. */
+.withkey { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 20px; }
+.withkey .key { padding: 0; gap: 4px 20px; font-size: 14px; font-weight: 400; }
+.withkey .key i { width: 26px; height: 18px; line-height: 18px; }
+.list .chip { padding: 1px 12px; line-height: 1.15; }
+.list .chip.wording { font-size: 15px; text-align: left; white-space: pre-line; }
+.muted { color: var(--ink-soft); }
+.date { --type: var(--red); --type-tint: var(--red-20); --type-ink: var(--red); }
+.numerical { --type: var(--purple); --type-tint: var(--purple-20); --type-ink: var(--purple); }
+.categorical { --type: var(--gold); --type-tint: var(--gold-40); --type-ink: #80642a; }
+.text, .other { --type: var(--ink-soft); --type-tint: var(--silver-40); --type-ink: var(--ink); }
+.label svg { color: var(--type-ink); }
+.label { display: flex; align-items: center; gap: 12px; line-height: 1.25; }
+
+/* A mark as well as a colour tells the statuses apart. */
+.chip { display: block; border-radius: 6px; padding: 5px 10px; line-height: 1.25; font-weight: 600; }
+.chip.wording { font-weight: 400; font-size: 17px; }
+.good { background: var(--good); }
+/* Exceptions carry an outline, so they are seen first. */
+.average { background: var(--average); box-shadow: inset 0 0 0 1px var(--gold); }
+.bad { background: var(--bad); box-shadow: inset 0 0 0 1px var(--red-80); }
+.average::before { content: "! "; font-weight: 800; }
+.bad::before { content: "✕ "; font-weight: 800; }
+.key { list-style: none; margin: 0; padding: 0; justify-content: center; display: flex; flex-wrap: wrap; gap: 8px 48px; font-size: 16px; padding-top: 10px; }
+.key li { display: flex; align-items: center; gap: 10px; }
+.key i { flex: none; width: 40px; height: 24px; border-radius: 6px; text-align: center; font-style: normal; line-height: 24px; }
+.key .good { box-shadow: inset 0 0 0 1px #b9d6a4; }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px;
+  padding: 6px 10px; border-radius: 6px; z-index: 2; max-width: 260px; }
+
+/* 16:9 slide, scaled by fitPage() so the whole report shows without scrolling. */
+@media print, (min-width: 900px) {
+  .slide { width: 1824px; min-height: 1026px; margin: 0 auto; display: flex; flex-direction: column; }
+  .groups, .slide > .panel { flex: 1; }
+  /* Both groups share their rows, so messages, numbers and charts line up. */
+  .groups { grid-template-rows: auto auto auto 1fr; row-gap: 0; }
+  .groups .panel { display: grid; grid-row: span 4; grid-template: subgrid / minmax(0, 1fr); }
+  .groups .body { display: grid; grid-row: span 3; grid-template: subgrid / minmax(0, 1fr); }
+}
+@media screen and (min-width: 900px) {
+  body.loaded { overflow: hidden; }
+  .slide { zoom: var(--fit, 1); }
+  body.loaded .alert { position: fixed; left: 14px; right: 14px; bottom: 8px; z-index: 3; margin: 0 auto; }
+}
+@media screen { .slide.off { display: none; } }
+/* Full screen (button or F11) shows only the report. */
+body.loaded.full { padding: 0; background: #fff; }
+body.loaded.full .toolbar { display: none; }
+/* Small screens stack the sections and scroll. */
+@media screen and (max-width: 899px) {
+  .groups { grid-template-columns: 1fr; }
+  .strip .note { margin-left: 0; }
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  header { flex-wrap: wrap; }
+  .views { order: 3; margin: 0; }
+  header::before, header::after { display: none; }
+}
+@media screen and (max-width: 720px) {
+  .slide { padding: 14px; }
+  .groups .panel > h2 { flex-wrap: wrap; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .list, .list .chip.wording { font-size: 14px; }
+  .list th, .list td { padding: 2px 6px; }
+  .steps { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .groups .river { min-width: 640px; }  /* keeps the labels readable; the chart scrolls sideways */
+  h1 { font-size: 28px; }
+  .body { padding: 10px; }
+  table { font-size: 15px; }
+  th, td { padding: 5px 8px; }
+}
+@page { size: A4 landscape; margin: 6mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { padding: 0; background: #fff; }
+  .toolbar, .alert, .tip, .views, #start { display: none !important; }
+  .slide { zoom: var(--print-fit, 0.578); box-shadow: none; border-radius: 0; }
+  .slide + .slide { break-before: page; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <span id="live" role="status">Loading…</span>
+  <details class="checks" id="checks" hidden></details>
+  <button type="button" id="update" hidden>Update from Excel</button>
+  <button type="button" id="full" hidden>Full screen</button>
+  <button type="button" id="print" hidden>Print / PDF</button>
+</div>
+<input type="file" id="picker" accept=".xlsx" hidden>
+<div class="alert" id="error" role="alert" hidden></div>
+<section id="start" hidden>
+  <h1>TPT Template Enhanced V2</h1>
+  <p>Select <b>tpt_template.xlsx</b> in the project's <b>data</b> folder. You only need to do this once on this
+    computer; after that the page opens with your figures.</p>
+  <button type="button" id="connect" class="primary">Connect Excel file</button>
+</section>
+<main id="page" hidden></main>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+"use strict";
+
+// ---------- Read .xlsx (a zip of XML files) with built-in browser features ----------
+
+class DataFileError extends Error {}
+
+/** Return a function that reads one file from a zip archive as text, or null if absent. */
+function openZip(buffer) {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const decode = (part) => new TextDecoder().decode(part);
+  // The zip index is located from a record at the end of the file.
+  let end = buffer.byteLength - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end -= 1;
+  if (end < 0) throw new Error("not a zip file");
+  const entries = new Map();
+  let at = view.getUint32(end + 16, true);
+  for (let i = view.getUint16(end + 10, true); i > 0; i -= 1) {
+    const nameLength = view.getUint16(at + 28, true);
+    entries.set(decode(bytes.subarray(at + 46, at + 46 + nameLength)), {
+      method: view.getUint16(at + 10, true),
+      size: view.getUint32(at + 20, true),
+      offset: view.getUint32(at + 42, true),
+    });
+    at += 46 + nameLength + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return async (name) => {
+    const entry = entries.get(name);
+    if (!entry) return null;
+    const start = entry.offset + 30 + view.getUint16(entry.offset + 26, true)
+      + view.getUint16(entry.offset + 28, true);
+    const data = bytes.subarray(start, start + entry.size);
+    if (entry.method === 0) return decode(data);
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Response(stream).text();
+  };
+}
+
+function parseXml(text) {
+  const xml = new DOMParser().parseFromString(text, "application/xml");
+  if (xml.getElementsByTagName("parsererror").length) throw new Error("damaged XML");
+  return xml;
+}
+
+// Namespace-agnostic lookup, as Excel files may prefix their tags.
+const tags = (node, name) => [...node.getElementsByTagNameNS("*", name)];
+// Phonetic hints (rPh) are not part of the visible text.
+const richText = (node) => tags(node, "t").filter((t) => t.parentNode.localName !== "rPh")
+  .map((t) => t.textContent).join("");
+
+function cellValue(cell, strings, where) {
+  const type = cell.getAttribute("t");
+  if (type === "inlineStr") return richText(cell);
+  const value = tags(cell, "v")[0]?.textContent ?? "";
+  // A formula without a saved result would otherwise read as blank, so as zero.
+  if (tags(cell, "f").length && value === "" && type !== "str") {
+    throw new DataFileError(`${where}: the formula has no saved result; open the file in Excel and save it`);
+  }
+  if (value === "") return null;
+  if (type === "s") return strings[Number(value)];
+  if (type === "e") throw new DataFileError(`${where}: the cell shows the error ${value}`);
+  if (type === "b") return value === "1";
+  return type === "str" || type === "d" ? value : Number(value);
+}
+
+/** Return {sheets: Map(name -> rows of cells), date1904}. Row and column positions are kept. */
+async function readWorkbook(buffer) {
+  const read = openZip(buffer);
+  const book = parseXml(await read("xl/workbook.xml"));
+  const targets = new Map(tags(parseXml(await read("xl/_rels/workbook.xml.rels")), "Relationship")
+    .map((r) => [r.getAttribute("Id"), r.getAttribute("Target")]));
+  const shared = await read("xl/sharedStrings.xml");
+  const strings = shared ? tags(parseXml(shared), "si").map(richText) : [];
+  const sheets = new Map();
+  for (const sheet of tags(book, "sheet")) {
+    const name = sheet.getAttribute("name");
+    const key = name.trim().toLowerCase();
+    if (!SHEETS.includes(key)) continue;
+    const id = [...sheet.attributes].find((a) => a.localName === "id" && a.name !== "id").value;
+    const target = targets.get(id);
+    const xml = parseXml(await read(target.startsWith("/") ? target.slice(1) : `xl/${target}`));
+    const rows = [];
+    for (const cell of tags(xml, "c")) {
+      const [, letters, number] = cell.getAttribute("r").match(/^([A-Z]+)(\d+)$/);
+      const column = [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+      (rows[number - 1] ??= [])[column] = cellValue(cell, strings, `${name} cell ${letters}${number}`);
+    }
+    sheets.set(key, rows);
+  }
+  const date1904 = ["1", "true"].includes(tags(book, "workbookPr")[0]?.getAttribute("date1904"));
+  return { sheets, date1904 };
+}
+
+// ---------- Validate the figures and derive what the page shows ----------
+
+const SHEETS = ["tpt 1", "tpt 2", "settings"];  // settings is optional
+const DEFAULT_DATA = "data/tpt_template.xlsx";  // the only data file; relative to this page
+const SHIPPED_JS = "data/tpt_template.js";  // the workbook's contents, rebuilt when the project is published
+const DEFAULT_NAME = DEFAULT_DATA.split("/").pop();
+// Used where the Settings sheet has no value. Real names belong in the workbook, never in this file.
+const DEFAULTS = {
+  organisation: "Example Asset Management",
+  title: "TPT Template – {period} Update",
+  completeness: [1, 0],  // good from, average from
+  good: "Good, No material concerns",
+  bad: "Bad, Poor, Late, Significant issue",
+};
+// Blocks are found by heading, so they may move around their sheet: [heading, pattern, sheet].
+const HEADINGS = {
+  files: ["Data Files", /^data files$/, "tpt 1"],
+  fundOfOne: ["Templates from Fund of One Files", /^templates from fund of one/, "tpt 1"],
+  otherFunds: ["Templates from Other Funds Files", /^templates from other/, "tpt 1"],
+  fundOfOneVersions: ["Fund of One Template Version", /^fund of one template version$/, "tpt 1"],
+  otherVersions: ["Other Funds Template Version", /^other funds? template version$/, "tpt 1"],
+  loaded: ["Type of Fund and Loaded into eFront", /^type of fund and loaded into\b/, "tpt 1"],
+  quality: ["Data Quality", /^data quality$/, "tpt 1"],
+  items: ["Data Items", /^data items$/, "tpt 2"],
+  clientItems: ["Data Items used by Clients", /^data items used by clients$/, "tpt 2"],
+};
+// Rows needed from the Data Files block.
+const FILES = {
+  requests: ["No of Client Request", /^no of client requests?$/],
+  gps: ["No of GPs", /^no of gps$/],
+  filesExpected: ["No of Files expected from GP", /^no of files expected/],
+  filesReceived: ["No of Files received from GP", /^no of files received/],
+  filesMissing: ["No of Missing Files", /^no of missing files$/],
+  filesFundOfOne: ["No of Fund of One Files", /^no of fund of one files$/],
+  filesOther: ["No of Files from Other Funds", /^no of files from other/],
+  templatesGiven: ["No of Template given to HK Finance", /^no of templates? given/],
+  filesGiven: ["No of Files given to HK Finance", /^no of files given/],
+};
+// Rows needed from each of the two template blocks.
+const TEMPLATES = {
+  expected: ["No of Templates expected", /^no of templates expected$/],
+  missing: ["No of Missing Templates", /^no of missing templates$/],
+  invalid: ["No of Invalid Templates", /^no of invalid templates$/],
+  valid: ["No of Valid Templates", /^no of valid templates$/],
+  unsupported: ["No of Templates not supported by eFront", /^no of templates not supported/],
+  loaded: ["No of Templates loaded into eFront", /^no of templates loaded/],
+};
+const GROUPS = [["fundOfOne", "Fund of One"], ["otherFunds", "Other Funds"]];
+const isFundOfOne = (fund) => /^funds? of one$/.test(plain(fund));
+// Data types in display order: [name on the sheet, icon]. The name in lower case is also the style.
+const TYPES = [["Date", "calendar"], ["Numerical", "hash"], ["Categorical", "bullets"], ["Text", "letters"]];
+const NO_TYPE = "Not classified";
+
+const text = (value) => String(value ?? "").trim();
+const plain = (value) => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const list = (value) => text(value).split(",").map((part) => part.trim()).filter(Boolean);
+const cellName = (row, column) => {
+  let letters = "";
+  for (let n = column + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  return `${letters}${row + 1}`;
+};
+
+function count(value, where) {
+  if (text(value) === "") throw new DataFileError(`${where}: a number is missing`);
+  if (typeof value !== "number") throw new DataFileError(`${where}: '${value}' is not a number`);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new DataFileError(`${where}: ${value} must be a whole number of 0 or more`);
+  }
+  return value;
+}
+
+/** Read a share between 0% and 100%, typed as a percentage in Excel. */
+function share(value, where) {
+  if (text(value) === "") throw new DataFileError(`${where}: a percentage is missing`);
+  const typed = /^([\d.]+)\s*%$/.exec(text(value));
+  const number = typed ? Number(typed[1]) / 100 : value;
+  if (typeof number !== "number" || Number.isNaN(number)) throw new DataFileError(`${where}: '${value}' is not a percentage`);
+  if (number < 0 || number > 1) throw new DataFileError(`${where}: ${value} must be between 0% and 100%`);
+  return number;
+}
+
+/** Read the blocks on the tpt 1 and tpt 2 sheets. */
+function readBlocks(sheets) {
+  const found = {};
+  for (const [key, [heading, pattern, sheet]] of Object.entries(HEADINGS)) {
+    const grid = sheets.get(sheet);
+    const cell = (row, column) => grid[row]?.[column];
+    const where = (row, column) => `${sheet} cell ${cellName(row, column)}`;
+    grid.forEach((row, r) => row.forEach((value, c) => {
+      if (typeof value !== "string" || !pattern.test(plain(value))) return;
+      // Two blocks with one heading would leave it unclear which is current.
+      if (found[key]) throw new DataFileError(`${where(r, c)}: the heading '${heading}' appears twice`);
+      found[key] = { heading, sheet, grid, cell, where, top: r, column: c, name: `${sheet}, ${heading}` };
+    }));
+    if (!found[key]) throw new DataFileError(`${sheet}: the heading '${heading}' is missing`);
+  }
+
+  /** Rows below a heading, up to the first blank label. */
+  const rowsOf = (key) => {
+    const { top, column, cell, name } = found[key];
+    const rows = [];
+    for (let r = top + 1; text(cell(r, column)); r += 1) rows.push(r);
+    if (!rows.length) throw new DataFileError(`${name}: there are no rows below the heading`);
+    return rows;
+  };
+
+  /** Counts for the latest period, the last column before Remarks. Labels may span blank columns. */
+  const counts = (key, rows) => {
+    const { top, column, cell, where, name } = found[key];
+    let latest = null;
+    let remarks = null;
+    for (let c = column + 1; c <= column + 12 && remarks === null; c += 1) {
+      if (plain(cell(top, c)) === "remarks") remarks = c;
+      else if (text(cell(top, c))) latest = c;
+      else if (latest !== null) break;
+    }
+    if (latest === null) throw new DataFileError(`${name}: a column of figures is needed, such as Count or Q2`);
+    return {
+      period: text(cell(top, latest)),
+      rows: rows.map((r) => ({
+        label: text(cell(r, column)),
+        value: count(cell(r, latest), `${where(r, latest)} (${text(cell(r, column))})`),
+        remarks: remarks === null ? "" : text(cell(r, remarks)),
+      })),
+    };
+  };
+
+  /** Pick the named rows from a block of counts. It may have blank rows inside, so it runs to the next heading below. */
+  const named = (key, wanted) => {
+    const { top, column, sheet, grid, cell, name } = found[key];
+    const next = Math.min(grid.length, ...Object.values(found)
+      .filter((b) => b.sheet === sheet && b.column === column && b.top > top).map((b) => b.top));
+    const rows = [];
+    for (let r = top + 1; r < next; r += 1) if (text(cell(r, column))) rows.push(r);
+    // Rows that are not needed are skipped before their figures are checked.
+    const block = counts(key, rows.filter((r) => Object.values(wanted).some(([, pattern]) => pattern.test(plain(cell(r, column))))));
+    return Object.fromEntries(Object.entries(wanted).map(([id, [label, pattern]]) => {
+      const row = block.rows.find((r) => pattern.test(plain(r.label)));
+      if (!row) throw new DataFileError(`${name}: the row '${label}' is missing`);
+      return [id, row];
+    }));
+  };
+
+  /**
+   * A pasted pivot table: fund types across, one row per label, with its own grand totals.
+   * A table for one fund type has a single Count column, which is also its total.
+   */
+  const pivot = (key, onlyFund) => {
+    const { heading, top: start, column, cell, where, name } = found[key];
+    let top = start + 1;
+    while (top <= start + 8 && plain(cell(top, column)) !== "row labels") top += 1;
+    if (top > start + 8) throw new DataFileError(`${name}: the 'Row Labels' heading is missing`);
+    const columns = [];
+    // Stop at the total, as another block may start in the next column.
+    for (let c = column + 1; text(cell(top, c)); c += 1) {
+      columns.push(c);
+      if (plain(cell(top, c)) === "grand total") break;
+    }
+    const single = Boolean(onlyFund) && columns.length === 1;
+    const rows = [];
+    for (let r = top + 1; text(cell(r, column)); r += 1) {
+      // Excel leaves a pivot cell blank where there is nothing to count.
+      rows.push({ label: text(cell(r, column)), values: columns.map((c) => (text(cell(r, c)) ? count(cell(r, c), where(r, c)) : 0)) });
+      if (plain(cell(r, column)) === "grand total") break;
+    }
+    const totals = rows.pop();
+    if (plain(totals?.label) !== "grand total" || (!single && plain(cell(top, columns.at(-1) ?? column)) !== "grand total")) {
+      throw new DataFileError(`${name}: the Grand Total row or column is missing`);
+    }
+    if (single) {
+      for (const row of [...rows, totals]) row.values.push(row.values[0]);
+      return { heading, funds: [onlyFund], rows, totals: totals.values };
+    }
+    return { heading, funds: columns.slice(0, -1).map((c) => text(cell(top, c))), rows, totals: totals.values };
+  };
+
+  /** Quality of the files received, from the last row listed. */
+  const quality = () => {
+    const { top, column, cell, where, name: block } = found.quality;
+    const r = rowsOf("quality").at(-1);
+    const find = (pattern, name) => {
+      for (let c = column + 1; c <= column + 8; c += 1) if (pattern.test(plain(cell(top, c)))) return c;
+      throw new DataFileError(`${block}: the column '${name}' is missing`);
+    };
+    const [completeness, accuracy, timeliness, remarks] = [[/^completeness$/, "Completeness"], [/^accuracy/, "Accuracy"],
+      [/^timeliness$/, "Timeliness"], [/^remarks$/, "Remarks"]].map((args) => find(...args));
+    if (!text(cell(r, timeliness))) throw new DataFileError(`${where(r, timeliness)}: a rating is missing`);
+    return {
+      completeness: share(cell(r, completeness), where(r, completeness)),
+      accuracy: share(cell(r, accuracy), where(r, accuracy)),
+      timeliness: text(cell(r, timeliness)),
+      remarks: text(cell(r, remarks)),
+    };
+  };
+
+  /** One row per data item; the columns are found by heading. */
+  const clientItems = () => {
+    const { top, column, cell, where, name: block } = found.clientItems;
+    const find = (pattern, name, fallback) => {
+      for (let c = column + 1; c <= column + 10; c += 1) if (pattern.test(plain(cell(top, c)))) return c;
+      if (fallback !== undefined) return fallback;
+      throw new DataFileError(`${block}: the column '${name}' is missing`);
+    };
+    const period = find(/^period$/, "Period", column + 1);  // the source sheet leaves this heading blank
+    const completeness = find(/^completeness$/, "Completeness");
+    const accuracy = find(/^accuracy/, "Accuracy and Validity");
+    const timeliness = find(/^timeliness$/, "Timeliness");
+    const mandatory = find(/^mandatory$/, "Mandatory?");
+    const type = find(/^data type$/, "Data Type");
+    return rowsOf("clientItems").map((r) => {
+      if (!text(cell(r, accuracy))) throw new DataFileError(`${where(r, accuracy)}: a comment is missing`);
+      return {
+        // "12_CIC_code_of_the_instrument" reads better without its field number and underscores.
+        field: text(cell(r, column)),
+        label: text(cell(r, column)).replace(/^\d+_/, "").replaceAll("_", " "),
+        period: text(cell(r, period)),
+        completeness: share(cell(r, completeness), where(r, completeness)),
+        accuracy: text(cell(r, accuracy)),
+        timeliness: text(cell(r, timeliness)),
+        mandatory: text(cell(r, mandatory)),
+        type: text(cell(r, type)) || NO_TYPE,
+      };
+    });
+  };
+  return {
+    files: named("files", FILES),
+    groups: GROUPS.map(([key, name]) => ({ name, ...named(key, TEMPLATES) })),
+    versions: [pivot("fundOfOneVersions", "Fund of One"), pivot("otherVersions")],
+    loaded: pivot("loaded"),
+    quality: quality(),
+    items: counts("items", rowsOf("items")),
+    clientItems: clientItems(),
+  };
+}
+
+function buildStatistics({ sheets }) {
+  for (const name of ["tpt 1", "tpt 2"]) if (!sheets.has(name)) throw new DataFileError(`Sheet '${name}' is missing`);
+  const raw = readBlocks(sheets);
+  const settings = new Map((sheets.get("settings") ?? []).filter(Boolean).map((row) => [plain(row[0]), row[1]]));
+  const setting = (name, fallback) => (text(settings.get(name)) ? settings.get(name) : fallback);
+  const limits = (name, [good, average]) => [
+    share(setting(`${name} good from`, good), `Settings, ${name}: good from`),
+    share(setting(`${name} average from`, average), `Settings, ${name}: average from`)];
+  const completeness = limits("completeness", DEFAULTS.completeness);
+  const [good, bad] = ["good", "bad"].map((name) => list(setting(`${name} wording`, DEFAULTS[name])).map(plain));
+
+  const rateShare = (value, [from, average]) => ({ text: percent(value),
+    status: value >= from ? "good" : value >= average ? "average" : "bad" });
+  const starts = (value, words) => words.some((word) => `${plain(value)} `.startsWith(`${word} `));
+  // Wording that is neither known good nor known bad needs a follow-up.
+  const rateText = (value) => ({ text: value, status: starts(value, bad) ? "bad" : starts(value, good) ? "good" : "average" });
+
+  const clientItems = raw.clientItems.map((row) => ({ ...row,
+    amount: row.completeness,
+    completeness: rateShare(row.completeness, completeness),
+    accuracy: rateText(row.accuracy) }));
+  // Known types first, in a fixed order; any new type follows.
+  const known = TYPES.map(([name]) => name);
+  const names = [...known, ...clientItems.map((c) => c.type).filter((type) => !known.some((k) => plain(k) === plain(type)))];
+  const types = [...new Map(names.map((name) => [plain(name), name])).values()].map((name) => ({
+    name,
+    // Most complete first; the sheet lists them in another order.
+    rows: clientItems.filter((c) => plain(c.type) === plain(name)).sort((a, b) => b.amount - a.amount),
+  })).filter((type) => type.rows.length);
+
+  const { period } = raw.items;
+  const quality = { ...raw.quality, completeness: rateShare(raw.quality.completeness, completeness),
+    accuracy: rateShare(raw.quality.accuracy, completeness), timeliness: rateText(raw.quality.timeliness) };
+  // The sheet splits templates into two groups; the page also shows them together.
+  const templates = Object.fromEntries(Object.keys(TEMPLATES).map((key) => [key, {
+    value: raw.groups.reduce((sum, group) => sum + group[key].value, 0),
+    remarks: raw.groups.map((group) => group[key].remarks).filter(Boolean).join("; "),
+  }]));
+  const stats = {
+    organisation: text(setting("organisation", DEFAULTS.organisation)),
+    title: text(setting("enhanced title", DEFAULTS.title)).replaceAll("{period}", period),
+    period,
+    files: { ...raw.files, ...templates },
+    groups: raw.groups,
+    versionTables: raw.versions,
+    loaded: raw.loaded,
+    quality,
+    rawQuality: raw.quality,
+    items: raw.items.rows,
+    clientItems,
+    types,
+  };
+  stats.problems = findProblems(stats);
+  return stats;
+}
+
+/** List figures that should agree but do not. They are reported, never adjusted. */
+function findProblems({ period, files, groups, versionTables, loaded, rawQuality, items, clientItems }) {
+  const n = Object.fromEntries(Object.entries(files).map(([key, row]) => [key, row.value]));
+  const agree = (value, expected, message) => value !== expected && `${message} = ${expected}, but the sheet shows ${value}`;
+  const pivotRow = ({ rows }, pattern) => rows.find((row) => pattern.test(plain(row.label)))?.values.at(-1) ?? 0;
+  const addUp = ({ heading, funds, rows, totals }) => [
+    ...[...funds, "Grand Total"].map((name, i) => agree(totals[i], rows.reduce((sum, row) => sum + row.values[i], 0), `${heading}: ${name} column adds up to`)),
+    ...rows.map((row) => agree(row.values.at(-1), row.values.slice(0, -1).reduce((a, b) => a + b, 0), `${heading}: ${row.label} row adds up to`)),
+  ].map((message) => message && message.replace("adds up to =", "adds up to"));
+  // The sheet rounds these two, so allow half a percentage point.
+  const near = (value, part, whole, name) => whole > 0 && Math.abs(value - part / whole) > 0.0051
+    && `Data Quality ${name} is ${percent(value)}, but ${part} of ${whole} is ${percent(part / whole)}`;
+  // Each group must add up by itself, agree with its version table and with its fund types in the loading table.
+  const groupChecks = groups.flatMap((group, g) => {
+    const t = Object.fromEntries(Object.keys(TEMPLATES).map((key) => [key, group[key].value]));
+    const table = versionTables[g];
+    const inGroup = (values) => values.slice(0, -1).reduce((sum, v, i) => sum + (isFundOfOne(loaded.funds[i]) === (g === 0) ? v : 0), 0);
+    const loadedRow = (pattern) => inGroup(loaded.rows.find((row) => pattern.test(plain(row.label)))?.values ?? []);
+    return [
+      agree(t.valid, t.expected - t.missing - t.invalid, `${group.name}, valid templates: expected less missing and invalid`),
+      agree(t.loaded, t.valid - t.unsupported, `${group.name}, templates loaded: valid less not supported`),
+      ...addUp(table),
+      agree(table.totals.at(-1), t.expected, `${table.heading}, total: templates expected`),
+      agree(pivotRow(table, /^invalid$/), t.invalid, `${table.heading}, Invalid: invalid templates`),
+      agree(inGroup(loaded.totals), t.valid, `Loaded by fund type, ${group.name}: valid templates`),
+      agree(loadedRow(/^yes$/), t.loaded, `Loaded by fund type, ${group.name}, Yes: templates loaded`),
+      agree(loadedRow(/^no$/), t.unsupported, `Loaded by fund type, ${group.name}, No: templates not supported`),
+    ];
+  });
+  const critical = items.find((row) => /used by clients/.test(plain(row.label)));
+  const late = clientItems.filter((c) => plain(c.period) !== plain(period)).length;
+  const fields = clientItems.map((c) => `${plain(c.field)}|${plain(c.period)}`);
+  const names = (rows) => rows.map((c) => c.label).join(", ");
+  const unmarked = clientItems.filter((c) => !c.mandatory);
+  const untyped = clientItems.filter((c) => c.type === NO_TYPE);
+  const repeated = clientItems.filter((c, i) => fields.indexOf(fields[i]) !== i);
+  return [
+    agree(n.filesReceived, n.filesExpected - n.filesMissing, "Files received: expected less missing"),
+    agree(n.filesFundOfOne + n.filesOther, n.filesReceived, "Fund of One files plus other files: files received"),
+    agree(n.filesGiven, n.filesReceived, "Files given to HK Finance: files received"),
+    agree(n.templatesGiven, n.expected - n.missing, "Templates given to HK Finance: expected less missing"),
+    near(rawQuality.completeness, n.filesReceived, n.filesExpected, "Completeness"),
+    near(rawQuality.accuracy, n.valid, n.expected, "Accuracy"),
+    ...groupChecks,
+    ...addUp(loaded),
+    critical && critical.value !== clientItems.length
+      && `${clientItems.length} data items are listed, but ${critical.label} is ${critical.value}`,
+    late > 0 && `${late} data item${late > 1 ? "s are" : " is"} not for ${period}`,
+    repeated.length > 0 && `Listed more than once: ${names(repeated)}`,
+    unmarked.length > 0 && `Mandatory? is blank for: ${names(unmarked)}`,
+    untyped.length > 0 && `Data Type is blank for: ${names(untyped)}`,
+  ].filter(Boolean);
+}
+
+// ---------- Draw the page ----------
+
+const $ = (id) => document.getElementById(id);
+let current = null;
+
+// Workbook text is escaped before it reaches innerHTML.
+const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Up to one decimal; anything short of 100% never rounds up to it. */
+function percent(value) {
+  const rounded = Math.round(value * 1000) / 10;
+  return `${value < 1 ? Math.min(rounded, 99.9) : rounded}%`;
+}
+
+const ICONS = {
+  document: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M8 11h5M8 15h8"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/>',
+  hash: '<path d="M4 9h17M3 15h17M10 3L8 21M16 3l-2 18"/>',
+  bullets: '<path d="M9 5h12M9 12h12M9 19h12"/><path d="M4 5h.01M4 12h.01M4 19h.01" stroke-width="4"/>',
+  letters: '<path d="M1.500 19L7 5l5.500 14M3.500 14.500h7"/><circle cx="18" cy="15" r="4"/><path d="M22 11v8"/>',
+  people: '<circle cx="9" cy="7" r="4"/><path d="M1.500 21v-1.500a7.500 7.500 0 0 1 15 0V21M16 3.300a4 4 0 0 1 0 7.400M22.500 21v-1.500a7.500 7.500 0 0 0-4-6"/>',
+  building: '<path d="M4 22V3h11v19M15 9h5v13M2 22h20M8 7h3M8 11h3M8 15h3"/>',
+  checked: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M8.500 14l2.500 2.500 4.500-5"/>',
+  load: '<path d="M12 2v12M7 9.500l5 5 5-5M3 16v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2.500"/>',
+  award: '<circle cx="12" cy="9" r="7"/><path d="M8 15l-2 7 6-3 6 3-2-7M9 9l2 2 4-4"/>',
+  layers: '<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/>',
+  chart: '<path d="M2 22h20M4 22v-6h3v6M10 22V11h3v11M16 22V4h3v18"/>',
+};
+const icon = (name, size) =>
+  `<svg class="icon" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${ICONS[name]}</svg>`;
+const chip = ({ text: value, status, tip }, cls = "") =>
+  `<span class="chip ${status} ${cls}" data-tip="${esc(`${STATUS[status]}${tip ? `. Workbook: ${tip}` : ""}`)}">${esc(value)}</span>`;
+const STATUS = {
+  good: "Meets requirement",
+  average: "Follow-up / clarification required",
+  bad: "Significant issue / action required",
+};
+
+const typeStyle = (name) => (TYPES.some(([known]) => plain(known) === plain(name)) ? plain(name) : "other");
+const typeIcon = (name) => TYPES.find(([known]) => plain(known) === plain(name))?.[1] ?? "document";
+
+const width = (part, whole) => `width:${whole ? (part / whole) * 100 : 0}%`;
+const panel = (tone, sign, title, body) =>
+  `<section class="panel ${tone}"><h2>${icon(sign, 26)}${title}</h2><div class="body">${body}</div></section>`;
+const LEGEND = () => `<ul class="key">${["good", "average"].map((status) => `<li><i class="${status}"></i>${STATUS[status]}</li>`).join("")}</ul>`;
+
+/** One key figure, with a bar where it is part of a whole. */
+const tile = (sign, name, value, whole, note, unit = "") => `<section class="tile"><h2>${icon(sign, 24)}${name}</h2>
+  <div class="figure">${esc(value)}${whole ? ` <small>of ${whole}${unit}</small>` : ""}</div>
+  ${whole ? `<div class="track"><i style="${width(value, whole)}"></i></div>` : ""}<p class="note">${esc(note)}</p></section>`;
+
+function criticalTile({ items, clientItems }) {
+  const inTemplates = items.find((row) => /in templates$/.test(plain(row.label)));
+  const critical = items.find((row) => /used by clients/.test(plain(row.label)));
+  return tile("layers", "Critical data items", critical?.value ?? clientItems.length, inTemplates?.value, critical?.remarks ?? "");
+}
+
+function fileTiles(stats) {
+  const { files, groups } = stats;
+  const split = (key) => groups.map((group) => `${group[key].value} ${group.name}`).join(", ");
+  const from = (sign, name, row, whole, note = row.remarks, unit = "") => tile(sign, name, row.value, whole?.value, note, unit);
+  return `<div class="tiles">${from("people", "Client requests", files.requests)}${from("building", "GPs", files.gps)}
+    ${from("document", "Files received", files.filesReceived, files.filesExpected, `${files.filesFundOfOne.value} Fund of One, ${files.filesOther.value} Other Funds`)}
+    ${from("checked", "Valid templates", files.valid, files.expected, split("valid"))}
+    ${from("load", "Loaded into eFront", files.loaded, files.valid, split("loaded"), " valid")}${criticalTile(stats)}</div>`;
+}
+
+const countGood = (rows, key) => rows.filter((row) => row[key].status === "good").length;
+
+function itemTiles(stats) {
+  const { clientItems, quality } = stats;
+  const total = clientItems.length;
+  const [complete, clear] = ["completeness", "accuracy"].map((key) => countGood(clientItems, key));
+  const needs = [...new Set(clientItems.map((c) => c.mandatory))].sort((a, b) => b.localeCompare(a));
+  // Items normally share the timeliness of the file they arrive in.
+  const follow = clientItems.filter((c) => /^as good as\b/.test(plain(c.timeliness))).length;
+  return `<div class="tiles">${criticalTile(stats)}
+    ${needs.map((need) => {
+      const rows = clientItems.filter((c) => c.mandatory === need);
+      return tile("document", esc(need || "Not stated"), rows.length, total,
+        `${countGood(rows, "completeness")} complete, ${countGood(rows, "accuracy")} without concerns`);
+    }).join("")}
+    ${tile("checked", "Completeness met", complete, total, `${total - complete} need follow-up`)}
+    ${tile("award", "No accuracy concerns", clear, total, `${total - clear} need follow-up`)}
+    ${tile("clock", "Timeliness", quality.timeliness.text, null, `${follow} of ${total} items as timely as their file`)}</div>`;
+}
+
+const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
+// No spaces, as a link lists its two ends separated by one.
+const id = (kind, name) => `${kind}:${plain(name).replaceAll(" ", "_")}`;
+
+/**
+ * Draw a river (Sankey) chart.
+ * columns: [{title, nodes: [{id, label, tone, share, keep}]}] from left to right; a block is as tall as what flows through it,
+ *   and is left out when nothing does unless keep is set. share is an extra line below the label.
+ * links: [{from, to, value, tone}] between neighbouring columns.
+ */
+function river({ columns, links, width, height, about }) {
+  const [top, bar, right] = [44, 18, 222];  // right leaves room for the last labels
+  const GAP = 18;  // between blocks
+  const LABEL = 62;  // least distance between two labels, so small blocks stay readable
+  const flow = (node) => Math.max(...["from", "to"].map((end) => sum(links.filter((l) => l[end] === node).map((l) => l.value))));
+  const shown = columns.map(({ title, nodes }) => ({ title, nodes: nodes.map((n) => ({ ...n, value: flow(n.id) })).filter((n) => n.value || n.keep) }));
+  const place = (nodes, unit) => {
+    let end = -GAP;
+    let centre = -LABEL * 0.55;  // keeps the first label clear of the headings
+    return nodes.map((n) => {
+      const size = n.value * unit;
+      const y = Math.max(end + GAP, centre + LABEL - size / 2);
+      end = y + size;
+      centre = y + size / 2;
+      return { ...n, y, size };
+    });
+  };
+  // Small blocks at the ends still need half a label of room.
+  const extent = (nodes) => (nodes.length ? Math.max(nodes.at(-1).y + nodes.at(-1).size, nodes.at(-1).y + nodes.at(-1).size / 2 + LABEL / 2) : 0);
+  // The largest scale at which every column fits.
+  let unit = height / Math.max(1, ...shown.map((c) => sum(c.nodes.map((n) => n.value))));
+  while (unit > 0.01 && shown.some((c) => extent(place(c.nodes, unit)) > height)) unit *= 0.99;
+  const at = new Map();
+  const titles = shown.map(({ title, nodes }, c) => {
+    const x = (c * (width - right - bar)) / (shown.length - 1);
+    const placed = place(nodes, unit);
+    const shift = top + (height - extent(placed)) / 2;
+    placed.forEach((n, order) => at.set(n.id, { ...n, x, y: n.y + shift, order, out: 0, in: 0 }));
+    return `<text class="stage" x="${x}" y="18">${esc(title)}</text>`;
+  });
+  // Streams leave and arrive in the order of the blocks they connect, which keeps crossings low.
+  const streams = links.filter((l) => l.value).map((l) => ({ ...l, a: at.get(l.from), b: at.get(l.to) }));
+  for (const [end, side, other] of [["a", "out", "b"], ["b", "in", "a"]]) {
+    for (const l of [...streams].sort((m, n) => m[other].order - n[other].order)) {
+      l[`${side}Y`] = l[end].y + l[end][side];
+      l[end][side] += l.value * unit;
+    }
+  }
+  const shape = ({ a, b, outY, inY, value }) => {
+    const [x1, x2, h] = [a.x + bar, b.x, value * unit];
+    const mid = (x1 + x2) / 2;
+    return `M${x1} ${outY}C${mid} ${outY} ${mid} ${inY} ${x2} ${inY}V${inY + h}C${mid} ${inY + h} ${mid} ${outY + h} ${x1} ${outY + h}Z`;
+  };
+  const block = (n) => {
+    const [x, y] = [n.x + bar + 11, n.y + n.size / 2];
+    return `<g class="t-${n.tone}" data-node="${esc(n.id)}" data-tip="${esc(`${n.label}: ${n.value}`)}">
+      <rect class="${n.value ? "node" : "empty"}" x="${n.x}" y="${n.value ? n.y : y - 3}" width="${bar}" height="${n.value ? Math.max(2, n.size) : 6}" rx="2"/>
+      <text class="label" x="${x}" y="${y + (n.share ? -1 : 8)}"><tspan class="value">${n.value}</tspan><tspan dx="9">${esc(n.label)}</tspan></text>
+      ${n.share ? `<text class="label share" x="${x}" y="${y + 20}">${esc(n.share)}</text>` : ""}</g>`;
+  };
+  return `<svg class="river" viewBox="0 0 ${width} ${height + top}" role="img" aria-label="${esc(about)}">${titles.join("")}
+    ${streams.map((l) => `<path class="link t-${l.tone}" data-ends="${esc(`${l.from} ${l.to}`)}" d="${shape(l)}" data-tip="${esc(`${l.a.label} → ${l.b.label}: ${l.value}`)}"/>`).join("")}
+    ${[...at.values()].map(block).join("")}</svg>`;
+}
+
+/** What became of each fund type of a group: [{fund, expected, loaded, unsupported, invalid, missing}]. */
+function outcomes({ funds, rows, totals }, loaded) {
+  const value = (pattern, fund) => loaded.rows.find((row) => pattern.test(plain(row.label)))?.values[loaded.funds.findIndex((f) => plain(f) === plain(fund))] ?? 0;
+  const invalid = rows.find((row) => plain(row.label) === "invalid")?.values ?? [];
+  return funds.map((fund, i) => {
+    const row = { fund, expected: totals[i], loaded: value(/^yes$/, fund), unsupported: value(/^no$/, fund), invalid: invalid[i] ?? 0 };
+    // What is expected but neither loaded, unsupported nor invalid never arrived.
+    return { ...row, missing: Math.max(0, row.expected - row.loaded - row.unsupported - row.invalid) };
+  }).sort((a, b) => b.expected - a.expected);
+}
+
+/**
+ * Split each fund type's outcomes over its template versions: {flows: [{version, key, value}], assumed: [text]}.
+ * The sheet gives outcomes by fund type only. Where a fund type has one outcome, or one version, the split is certain.
+ * Otherwise the largest outcome is spread over all versions and the others are taken from the most used one; assumed says so.
+ */
+function outcomesByVersion(cells, funds) {
+  const flows = [];
+  const assumed = [];
+  for (const f of funds) {
+    const left = cells.filter((c) => c.fund === f.fund && c.value && !c.invalid).map((c) => ({ ...c })).sort((a, b) => b.value - a.value);
+    const parts = [["loaded", "loaded"], ["unsupported", "not supported"], ["missing", "missing"]]
+      .map(([key, name]) => ({ key, name, value: f[key] })).filter((part) => part.value).sort((a, b) => a.value - b.value);
+    const certain = parts.length < 2 || left.length < 2;
+    parts.forEach((part, i) => {
+      const used = [];
+      let open = part.value;
+      for (const c of left) {
+        const value = Math.min(open, c.value);
+        if (!value) continue;
+        c.value -= value;
+        open -= value;
+        used.push(c.version);
+        flows.push({ version: c.version, key: part.key, value });
+      }
+      if (!certain && i < parts.length - 1) assumed.push(`${part.value} ${part.name} is shown under ${used.join(" and ")}`);
+    });
+  }
+  return { flows, assumed };
+}
+
+/** Templates of one group by fund type, version and outcome. */
+function templateRiver(name, table, funds, width) {
+  const cells = table.rows.flatMap((row) => table.funds.map((fund, i) => ({ version: row.label, fund, value: row.values[i], invalid: plain(row.label) === "invalid" })));
+  // Versions used by the larger fund types come first, which keeps crossings low; invalid templates last.
+  const pull = (row) => (plain(row.label) === "invalid" ? Infinity
+    : sum(table.funds.map((fund, i) => row.values[i] * funds.findIndex((f) => f.fund === fund))) / (row.values.at(-1) || 1));
+  const versions = [...table.rows].sort((a, b) => (pull(a) === pull(b) ? 0 : pull(a) - pull(b)));
+  const all = sum(funds.map((f) => f.expected)) || 1;
+  const ends = [["loaded", "Loaded into eFront", "loaded", true], ["unsupported", "Not supported", "unsupported"], ["invalid", "Invalid", "problem"], ["missing", "Missing", "problem"]];
+  const tones = Object.fromEntries(ends.map(([key, , tone]) => [key, tone]));
+  const { flows, assumed } = outcomesByVersion(cells, funds);
+  const invalid = cells.filter((c) => c.invalid).map((c) => ({ version: c.version, key: "invalid", value: c.value }));
+  // One stream per version and outcome, whatever the fund type.
+  const joined = new Map();
+  for (const { version, key, value } of [...flows, ...invalid]) {
+    const ids = [id("v", version), id("o", key)];
+    joined.set(ids.join(), { from: ids[0], to: ids[1], tone: tones[key], value: (joined.get(ids.join())?.value ?? 0) + value });
+  }
+  const chart = river({ width, height: 430, about: `River chart of the ${name} templates by fund type, version and outcome`,
+    links: [...cells.map((c) => ({ from: id("f", c.fund), to: id("v", c.version), value: c.value, tone: c.invalid ? "problem" : "open" })), ...joined.values()],
+    columns: [
+      { title: "Fund type", nodes: funds.map((f) => ({ id: id("f", f.fund), label: f.fund, tone: "block" })) },
+      { title: "Template version", nodes: versions.map((row) => ({ id: id("v", row.label), label: row.label, tone: plain(row.label) === "invalid" ? "problem" : "block" })) },
+      { title: "Outcome", nodes: ends.map(([key, label, tone, keep]) => ({ id: id("o", key), label, tone, keep,
+        share: `${percent(sum(funds.map((f) => f[key])) / all)} of expected` })) }] });
+  return chart + (assumed.length ? `<p class="note">Assumption: ${esc(assumed.join("; "))}, as the workbook does not give outcomes by version.</p>` : "");
+}
+
+/** Figures the sheet gives for all files together. */
+function qualityStrip({ files, quality }) {
+  const item = (name, value) => `<span>${name} ${value}</span>`;
+  const bold = (row) => `<b>${row.value}</b>`;
+  return `<section class="strip"><h2>${icon("award", 24)}All files</h2>
+    ${item("Given to HK Finance", `<span>${bold(files.filesGiven)} files, ${bold(files.templatesGiven)} templates</span>`)}
+    ${item("Completeness", chip(quality.completeness))}${item("Accuracy", chip(quality.accuracy))}${item("Timeliness", chip(quality.timeliness))}
+    <p class="note">${esc(quality.remarks)}</p></section>`;
+}
+
+/** Say in words how many valid templates are loaded and which ones eFront does not support; held lists their fund types. */
+function groupMessage({ valid, loaded, unsupported }, held) {
+  const is = (count) => (count === 1 ? "is" : "are");
+  if (valid && !loaded && unsupported === valid) return `None of the ${valid} valid templates is loaded: eFront does not support them.`;
+  const first = `${loaded} of the ${valid} valid templates ${is(loaded)} loaded.`;
+  if (!held.length) return first;
+  if (held.length === 1 && loaded + unsupported === valid) {
+    return `${first} The other ${unsupported} ${is(unsupported)} ${held[0].fund}, which eFront does not support.`;
+  }
+  return `${first} eFront does not support ${unsupported}: ${held.map((f) => `${f.unsupported} ${f.fund}`).join(", ")}.`;
+}
+
+/** One group of templates: the message, the key numbers and the river behind them. */
+function groupSection({ files, groups, versionTables, loaded }, g) {
+  const group = groups[g];
+  const n = Object.fromEntries(Object.keys(TEMPLATES).map((key) => [key, group[key].value]));
+  const funds = outcomes(versionTables[g], loaded);
+  const message = groupMessage(n, funds.filter((f) => f.unsupported));
+  const received = [files.filesFundOfOne, files.filesOther][g].value;
+  const step = (name, value) => `<li><b>${value}</b>${name}</li>`;
+  return `<section class="panel ${["purple", ""][g]}"><h2>${icon(["document", "layers"][g], 26)}${group.name}<small><b>${received}</b> files received</small></h2>
+    <div class="body"><p class="message">${esc(message)}</p>
+      <ul class="steps">${step("Expected", n.expected)}${step("Valid", n.valid)}${step("Loaded", n.loaded)}${step("Loaded, of valid", n.valid ? percent(n.loaded / n.valid) : "–")}</ul>
+      <div class="scroll">${templateRiver(group.name, versionTables[g], funds, [668, 988][g])}</div></div></section>`;
+}
+
+function meter({ text: value, status }, amount) {
+  return `<span class="meter" data-tip="${STATUS[status]}"><span class="track"><i class="${status}" style="width:${amount * 100}%"></i></span>${esc(value)}</span>`;
+}
+
+function listTable({ types, clientItems }) {
+  const group = ({ name, rows }) => `<tr class="group"><th scope="rowgroup" colspan="2" class="name">
+      <span class="label">${icon(typeIcon(name), 22)}<span>${esc(name)} <span class="note">– ${rows.length} item${rows.length > 1 ? "s" : ""} (${percent(rows.length / clientItems.length)})</span></span></span></th>
+    <td><b>${countGood(rows, "completeness")}</b> of ${rows.length} complete</td>
+    <td class="name"><b>${countGood(rows, "accuracy")}</b> of ${rows.length} without concerns</td></tr>`;
+  return `<table class="list"><thead><tr><th class="name">Data Item</th><th>Mandatory?</th>
+      <th>Completeness</th><th class="name"><span class="withkey">Accuracy and Validity${LEGEND()}</span></th></tr></thead>
+    ${types.map((type) => `<tbody class="${typeStyle(type.name)}">${group(type)}${type.rows.map((row) => `<tr>
+        <th scope="row" class="name">${esc(row.label)}</th><td class="${plain(row.mandatory) === "mandatory" ? "" : "muted"}">${esc(row.mandatory || "–")}</td>
+        <td>${meter(row.completeness, row.amount)}</td><td>${chip(row.accuracy, "wording")}</td></tr>`).join("")}</tbody>`).join("")}</table>`;
+}
+
+const VIEWS = [["overview", "Files and templates"], ["items", "Data items"]];
+
+/** Show one view; the address keeps it, so a reload stays there. */
+function showView(name) {
+  const view = VIEWS.some(([key]) => key === name) ? name : VIEWS[0][0];
+  for (const slide of document.querySelectorAll(".slide")) slide.classList.toggle("off", slide.id !== `view-${view}`);
+}
+const currentView = () => location.hash.slice(1);
+
+function render(stats) {
+  const [firstWord, ...otherWords] = stats.organisation.split(/\s+/).map(esc);
+  const brand = [`<b>${firstWord}</b>`, ...otherWords].join("<br>");
+  const { files, clientItems } = stats;
+  const below = clientItems.filter((c) => c.completeness.status !== "good").length;
+  const concerns = clientItems.filter((c) => c.accuracy.status !== "good").length;
+  const messages = {
+    overview: `${files.loaded.value} of ${files.expected.value} expected templates are loaded; ${files.unsupported.value} not supported by eFront, ${files.invalid.value} invalid, ${files.missing.value} missing`,
+    items: `${below} of ${clientItems.length} critical items need follow-up on completeness, ${concerns} on accuracy`,
+  };
+  const slide = (view, content) => `<article class="slide" id="view-${view}"><header><div class="titles"><h1>${esc(stats.title)}</h1><p>${messages[view]}</p></div>
+    <nav class="views" aria-label="Views">${VIEWS.map(([key, name]) => `<button type="button" data-view="${key}" aria-pressed="${key === view}">${name}</button>`).join("")}</nav>
+    <div class="brand">${brand}</div></header>${content}</article>`;
+  $("page").innerHTML = slide("overview", `${fileTiles(stats)}${qualityStrip(stats)}
+      <div class="groups">${stats.groups.map((_, g) => groupSection(stats, g)).join("")}</div>`)
+    + slide("items", `${itemTiles(stats)}<section class="panel"><div class="body"><div class="scroll items">${listTable(stats)}</div></div></section>`);
+  showView(currentView());
+
+  // Use the official logo when logo.png sits beside this page; otherwise keep the text.
+  const logo = new Image();
+  logo.alt = stats.organisation;
+  logo.onload = () => document.querySelectorAll(".brand").forEach((b) => b.replaceChildren(logo.cloneNode()));
+  logo.src = "logo.png";
+
+  const { problems } = stats;
+  $("checks").hidden = !problems.length;
+  $("checks").innerHTML = `<summary>⚠ ${problems.length} figure check${problems.length > 1 ? "s" : ""} to review</summary><ul>${problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`;
+  $("start").hidden = true;
+  for (const id of ["page", "full", "print"]) $(id).hidden = false;
+  document.body.classList.add("loaded");
+  fitPage();
+}
+
+/** Scale the slide to the space available; extra data rows make it taller, so measure it. */
+function fitPage() {
+  const page = $("page");
+  if (page.hidden) return;
+  document.body.classList.toggle("full",
+    Boolean(document.fullscreenElement) || matchMedia("(display-mode: fullscreen)").matches);
+  const { style } = document.documentElement;
+  style.setProperty("--fit", 1);
+  // Measure both views, so that switching never changes the scale and printing fits both.
+  const slides = [...page.querySelectorAll(".slide")];
+  const off = slides.filter((slide) => slide.classList.contains("off"));
+  off.forEach((slide) => slide.classList.remove("off"));
+  const [width, height] = ["offsetWidth", "offsetHeight"].map((size) => Math.max(...slides.map((slide) => slide[size])));
+  off.forEach((slide) => slide.classList.add("off"));
+  const box = getComputedStyle(document.body);
+  const across = document.documentElement.clientWidth - parseFloat(box.paddingLeft) * 2;
+  const down = window.innerHeight - page.getBoundingClientRect().top - window.scrollY - parseFloat(box.paddingBottom);
+  style.setProperty("--fit", Math.min(across / width, down / height) * 0.997);  // rounding allowance
+  // Printable area of A4 landscape inside 6mm margins, in CSS pixels, less a small allowance.
+  // The stacked small-screen layout says nothing about the printed size, so use the default there.
+  if (matchMedia("(min-width: 900px)").matches) {
+    style.setProperty("--print-fit", Math.min(1077 / width, 748 / height) * 0.98);
+  } else {
+    style.removeProperty("--print-fit");
+  }
+}
+
+// ---------- Load the data file ----------
+
+// Opened from a folder, the page may not read the workbook itself, so it starts from a shipped copy.
+// Updating needs the user to select the workbook once; the page then keeps its figures, and in Chrome and Edge
+// its location, in this browser's own storage.
+const HAS_ADDRESS = location.protocol.startsWith("http");  // false when opened from a folder
+const POLL_MS = 2000;
+let handle = null;  // the workbook's location, where the browser can remember it (Chrome, Edge)
+let following = false;  // true once the browser allows reading it on this visit
+let lastSaved = null;
+
+function showError(message) {
+  $("error").hidden = !message;
+  // Earlier figures stay on the page, so say that they are old.
+  $("error").textContent = message && current ? `${message}. Showing the last valid figures.` : message;
+}
+
+/** Old browsers cannot unzip a workbook, which would otherwise look like a damaged file. */
+function canUnzip() {
+  try {
+    return Boolean(new DecompressionStream("deflate-raw"));
+  } catch {
+    return false;
+  }
+}
+
+/** Show a workbook; returns whether it was valid. */
+async function loadFile(file, hint = "") {
+  try {
+    if (!canUnzip()) throw new DataFileError("This browser is too old to read Excel files; use a current Chrome or Edge");
+    const buffer = await file.arrayBuffer();
+    let workbook;
+    try {
+      workbook = await readWorkbook(buffer);
+    } catch (error) {
+      if (error instanceof DataFileError) throw error;
+      throw new DataFileError(`${file.name} could not be read; check that it is a valid .xlsx file`);
+    }
+    const stats = buildStatistics(workbook);
+    render(stats);
+    current = stats;
+    showError("");
+    $("live").textContent = `Workbook saved ${new Date(file.lastModified)
+      .toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. ${hint}`;
+    return true;
+  } catch (error) {
+    if (!(error instanceof DataFileError)) console.error(error);
+    $("live").textContent = `${file.name} needs a fix`;
+    showError(error instanceof DataFileError ? error.message : "Unexpected problem showing the data file");
+    return false;
+  }
+}
+
+/** Run one request on this browser's storage. Shared with tpt-template.html, as both show the same workbook. */
+function store(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("tpt-template", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("files");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = action(open.result.transaction("files", mode).objectStore("files"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    };
+  });
+}
+const recall = (key) => store("readonly", (files) => files.get(key)).catch(() => null);
+const remember = (key, value) => store("readwrite", (files) => files.put(value, key)).catch(() => {});
+
+/** Show the workbook just read from disk and keep its figures for the next visit. */
+async function openWorkbook(file) {
+  if (file.name !== DEFAULT_NAME) {
+    showError(`This page only shows ${DEFAULT_NAME}; you selected ${file.name}`);
+    return;
+  }
+  const valid = await loadFile(file, following ? "Saved changes appear automatically."
+    : "After saving changes, click Update from Excel.");
+  if (!valid) return;
+  $("update").hidden = following;
+  await remember("copy", { buffer: await file.arrayBuffer(), saved: file.lastModified });
+}
+
+/** Follow later saves for as long as the page is open. */
+async function poll() {
+  if (following) {
+    try {
+      const file = await handle.getFile();
+      if (file.lastModified !== lastSaved) {
+        lastSaved = file.lastModified;
+        await openWorkbook(file);
+      }
+    } catch {
+      // Excel briefly replaces the file while saving, so keep trying; offer the button if it was moved.
+      $("live").textContent = "Waiting for the workbook…";
+      $("update").hidden = false;
+      lastSaved = null;
+    }
+  }
+  setTimeout(poll, POLL_MS);
+}
+
+async function pick() {
+  if (!window.showOpenFilePicker) {
+    $("picker").click();
+    return;
+  }
+  try {
+    const [picked] = await window.showOpenFilePicker({
+      id: "tpt-template",  // the browser reopens the folder used last time
+      types: [{ description: "Excel workbook", accept: {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }],
+    });
+    if (picked.name === DEFAULT_NAME) {
+      handle = picked;
+      following = true;
+      lastSaved = null;  // the next poll shows it
+      await remember("default", picked);
+    } else {
+      await openWorkbook(await picked.getFile());  // explains the wrong name
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") $("picker").click();  // cancelled is fine; otherwise fall back
+  }
+}
+
+/** Read the remembered workbook again; ask for its location only if it is unknown or has moved. */
+async function update() {
+  if (handle) {
+    try {
+      if (await handle.requestPermission({ mode: "read" }) !== "granted") return;
+      await handle.getFile();
+      following = true;
+      lastSaved = null;
+      return;
+    } catch {
+      handle = null;
+      following = false;
+    }
+  }
+  await pick();
+}
+
+/** Load the copy shipped beside the workbook, or null if there is none. */
+function shippedCopy() {
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = `${SHIPPED_JS}?${Date.now()}`;  // skip any cached copy
+    script.onload = () => {
+      const { saved, data } = window.SHIPPED_COPY;
+      resolve({ saved, buffer: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer });
+    };
+    script.onerror = () => resolve(null);
+    document.head.append(script);
+  });
+}
+
+async function start() {
+  if (HAS_ADDRESS) {
+    try {
+      const response = await fetch(DEFAULT_DATA, { cache: "no-cache" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const saved = Date.parse(response.headers.get("last-modified")) || Date.now();
+      await loadFile(new File([await response.blob()], DEFAULT_NAME, { lastModified: saved }),
+        "Reload the page to see a newer version.");
+    } catch {
+      showError(`${DEFAULT_DATA} could not be opened`);
+    }
+    return;
+  }
+  const [kept, shipped, saved] = await Promise.all([recall("copy"), shippedCopy(), recall("default")]);
+  // Whichever was saved in Excel last holds the current figures.
+  const copy = kept && !(shipped?.saved > kept.saved) ? kept : shipped;
+  if (copy && !current) {
+    await loadFile(new File([copy.buffer], DEFAULT_NAME, { lastModified: copy.saved }),
+      "If it has changed since, click Update from Excel.");
+    $("update").hidden = false;
+  } else if (!copy) {
+    $("live").textContent = "No Excel file connected";
+  }
+  handle ??= saved ?? null;
+  // Some browsers keep the permission between visits; otherwise the button asks for it.
+  if (!following && await handle?.queryPermission?.({ mode: "read" }) === "granted") following = true;
+}
+
+$("connect").addEventListener("click", update);
+$("update").addEventListener("click", update);
+$("picker").addEventListener("change", async ({ target }) => {
+  if (target.files.length) await openWorkbook(target.files[0]);
+  target.value = "";  // so the same file can be selected again
+});
+$("full").addEventListener("click", () => document.documentElement.requestFullscreen());
+window.addEventListener("resize", fitPage);
+document.addEventListener("fullscreenchange", fitPage);
+document.addEventListener("click", ({ target }) => {
+  const { view } = target.closest("[data-view]")?.dataset ?? {};
+  if (view) location.hash = view;
+});
+// Arrow keys switch views when presenting in full screen.
+document.addEventListener("keydown", ({ key }) => {
+  if (current && key === "ArrowRight") location.hash = VIEWS[1][0];
+  if (current && key === "ArrowLeft") location.hash = VIEWS[0][0];
+});
+window.addEventListener("hashchange", () => showView(currentView()));
+$("print").addEventListener("click", () => window.print());
+
+/** Bring out the streams that belong to the block or stream pointed at. */
+document.addEventListener("pointerover", ({ target }) => {
+  const mark = target.closest?.("[data-node], .link");
+  const chart = mark?.closest(".river");
+  for (const each of document.querySelectorAll(".river")) each.classList.toggle("focus", each === chart);
+  for (const link of chart?.querySelectorAll(".link") ?? []) {
+    link.classList.toggle("hot", mark === link || link.dataset.ends.split(" ").includes(mark.dataset.node));
+  }
+});
+
+document.addEventListener("pointermove", (event) => {
+  const mark = event.target.closest?.("[data-tip]");
+  $("tip").hidden = !mark;
+  if (!mark) return;
+  $("tip").textContent = mark.dataset.tip;
+  $("tip").style.left = `${Math.min(event.clientX + 12, window.innerWidth - 270)}px`;
+  $("tip").style.top = `${event.clientY + 16}px`;
+});
+
+start().finally(() => { $("start").hidden = Boolean(current); });  // offer connecting only if nothing loaded
+poll();
+</script>
+</body>
+</html>
