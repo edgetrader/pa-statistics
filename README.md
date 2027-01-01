@@ -108,8 +108,8 @@ Paste the pivot tables with their headings, `Row Labels` and Grand Total row and
 
 ## TPT Template enhanced page, version 2
 
-Open `tpt_enhanced_v2.html`. It reads the same workbook and has the same **Data items** view as `tpt-enhanced.html`. In **Files and templates**, Fund of One and Other Funds each show a one-sentence message, four key numbers and a river chart from fund type to template version to outcome. Point at a block or stream to highlight its path.
+Open `tpt_enhanced_v2.html`. It reads the same workbook and has the same **Data items** view as `tpt-enhanced.html`. In **Files and templates**, Fund of One and Other Funds each show a one-sentence message, four key numbers and a river chart from fund type to template version, template shared with the client (eFront template or GP template) and outcome. Point at a block or stream to highlight its path.
 
-Streams are grey until the outcome is known, then purple (loaded), gold (not supported) or red (invalid or missing). Each chart has its own scale.
+Streams are grey until the outcome is known, then purple (loaded), gold (not supported) or red (invalid or missing). Each chart has its own scale. Loaded templates count as shared in the eFront template, unsupported and invalid ones in the GP template; the page warns if this does not match the HK Finance totals on `tpt 1`.
 
 The workbook gives outcomes by fund type, not by version. Where a fund type has more than one outcome and several versions, the page takes the smaller outcomes from the most used version, and a note under the chart lists each number placed this way.

@@ -116,7 +116,7 @@ tbody th { font-weight: 400; }
 .strip > span { display: flex; align-items: center; gap: 9px; }
 .strip .chip { padding: 2px 12px; }
 /* One section per group, built alike so they can be compared. */
-.groups { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
+.groups { display: grid; grid-template-columns: 1fr 1.283fr; gap: 18px; }
 .groups .panel { border-color: var(--accent); }
 .groups .panel > h2 { font-size: 24px; }
 .groups .panel > h2 small { margin-left: auto; font-size: 17px; font-weight: 400; }
@@ -810,11 +810,11 @@ const id = (kind, name) => `${kind}:${plain(name).replaceAll(" ", "_")}`;
 /**
  * Draw a river (Sankey) chart.
  * columns: [{title, nodes: [{id, label, tone, share, keep}]}] from left to right; a block is as tall as what flows through it,
- *   and is left out when nothing does unless keep is set. share is an extra line below the label.
+ *   and is left out when nothing does unless keep is set. with share, number and label sit on one line and share below; without it, the label sits below the number.
  * links: [{from, to, value, tone}] between neighbouring columns.
  */
 function river({ columns, links, width, height, about }) {
-  const [top, bar, right] = [44, 18, 222];  // right leaves room for the last labels
+  const [top, bar, right] = [44, 18, 220];  // right leaves room for the last labels
   const GAP = 18;  // between blocks
   const LABEL = 62;  // least distance between two labels, so small blocks stay readable
   const flow = (node) => Math.max(...["from", "to"].map((end) => sum(links.filter((l) => l[end] === node).map((l) => l.value))));
@@ -860,8 +860,9 @@ function river({ columns, links, width, height, about }) {
     const [x, y] = [n.x + bar + 11, n.y + n.size / 2];
     return `<g class="t-${n.tone}" data-node="${esc(n.id)}" data-tip="${esc(`${n.label}: ${n.value}`)}">
       <rect class="${n.value ? "node" : "empty"}" x="${n.x}" y="${n.value ? n.y : y - 3}" width="${bar}" height="${n.value ? Math.max(2, n.size) : 6}" rx="2"/>
-      <text class="label" x="${x}" y="${y + (n.share ? -1 : 8)}"><tspan class="value">${n.value}</tspan><tspan dx="9">${esc(n.label)}</tspan></text>
-      ${n.share ? `<text class="label share" x="${x}" y="${y + 20}">${esc(n.share)}</text>` : ""}</g>`;
+      ${n.share
+    ? `<text class="label" x="${x}" y="${y - 1}"><tspan class="value">${n.value}</tspan><tspan dx="9">${esc(n.label)}</tspan></text><text class="label share" x="${x}" y="${y + 20}">${esc(n.share)}</text>`
+    : `<text class="label value" x="${x}" y="${y + 1}">${n.value}</text><text class="label" x="${x}" y="${y + 21}">${esc(n.label)}</text>`}</g>`;
   };
   return `<svg class="river" viewBox="0 0 ${width} ${height + top}" role="img" aria-label="${esc(about)}">${titles.join("")}
     ${streams.map((l) => `<path class="link t-${l.tone}" data-ends="${esc(`${l.from} ${l.to}`)}" d="${shape(l)}" data-tip="${esc(`${l.a.label} → ${l.b.label}: ${l.value}`)}"/>`).join("")}
@@ -909,7 +910,11 @@ function outcomesByVersion(cells, funds) {
   return { flows, assumed };
 }
 
-/** Templates of one group by fund type, version and outcome. */
+/**
+ * Templates of one group by fund type, version, template shared with the client and outcome.
+ * Loaded templates are shared in the eFront template, unsupported and invalid ones as the GP sent them;
+ * findProblems checks this rule against the totals in the sheet.
+ */
 function templateRiver(name, table, funds, width) {
   const cells = table.rows.flatMap((row) => table.funds.map((fund, i) => ({ version: row.label, fund, value: row.values[i], invalid: plain(row.label) === "invalid" })));
   // Versions used by the larger fund types come first, which keeps crossings low; invalid templates last.
@@ -921,17 +926,24 @@ function templateRiver(name, table, funds, width) {
   const tones = Object.fromEntries(ends.map(([key, , tone]) => [key, tone]));
   const { flows, assumed } = outcomesByVersion(cells, funds);
   const invalid = cells.filter((c) => c.invalid).map((c) => ({ version: c.version, key: "invalid", value: c.value }));
-  // One stream per version and outcome, whatever the fund type.
+  const shared = { loaded: "efront", unsupported: "gp", invalid: "gp", missing: "none" };
+  // One stream per pair of blocks and outcome, whatever the fund type.
   const joined = new Map();
+  const join = (from, to, tone, value) => {
+    const key = [from, to, tone].join();
+    joined.set(key, { from, to, tone, value: (joined.get(key)?.value ?? 0) + value });
+  };
   for (const { version, key, value } of [...flows, ...invalid]) {
-    const ids = [id("v", version), id("o", key)];
-    joined.set(ids.join(), { from: ids[0], to: ids[1], tone: tones[key], value: (joined.get(ids.join())?.value ?? 0) + value });
+    join(id("v", version), id("s", shared[key]), tones[key], value);
+    join(id("s", shared[key]), id("o", key), tones[key], value);
   }
-  const chart = river({ width, height: 430, about: `River chart of the ${name} templates by fund type, version and outcome`,
+  const chart = river({ width, height: 430, about: `River chart of the ${name} templates by fund type, version, template shared with the client and outcome`,
     links: [...cells.map((c) => ({ from: id("f", c.fund), to: id("v", c.version), value: c.value, tone: c.invalid ? "problem" : "open" })), ...joined.values()],
     columns: [
       { title: "Fund type", nodes: funds.map((f) => ({ id: id("f", f.fund), label: f.fund, tone: "block" })) },
       { title: "Template version", nodes: versions.map((row) => ({ id: id("v", row.label), label: row.label, tone: plain(row.label) === "invalid" ? "problem" : "block" })) },
+      { title: "Shared with client", nodes: [["efront", "eFront template", "loaded"], ["gp", "GP template", "unsupported"], ["none", "Not shared", "problem"]]
+        .map(([key, label, tone]) => ({ id: id("s", key), label, tone })) },
       { title: "Outcome", nodes: ends.map(([key, label, tone, keep]) => ({ id: id("o", key), label, tone, keep,
         share: `${percent(sum(funds.map((f) => f[key])) / all)} of expected` })) }] });
   return chart + (assumed.length ? `<p class="note">Assumption: ${esc(assumed.join("; "))}, as the workbook does not give outcomes by version.</p>` : "");
@@ -974,7 +986,7 @@ function groupSection({ files, groups, versionTables, loaded }, g) {
   return `<section class="panel ${["purple", ""][g]}"><h2>${icon(["document", "layers"][g], 26)}${group.name}<small><b>${received}</b> files received</small></h2>
     <div class="body"><p class="message">${esc(message)}</p>
       <ul class="steps">${step("Expected", n.expected)}${step("Valid", n.valid)}${step("Loaded", n.loaded)}${step("Loaded, of valid", n.valid ? percent(n.loaded / n.valid) : "–")}</ul>
-      <div class="scroll">${templateRiver(group.name, versionTables[g], funds, [668, 988][g])}</div></div></section>`;
+      <div class="scroll">${templateRiver(group.name, versionTables[g], funds, [720, 936][g])}</div></div></section>`;
 }
 
 function meter({ text: value, status }, amount) {
