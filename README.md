@@ -99,12 +99,12 @@ Open `tpt-enhanced.html`. It uses the same workbook as `tpt-template.html`, so t
 
 | View | Shows | Blocks |
 |---|---|---|
-| Files and templates | Key figures and file quality for all files, then one section each for Fund of One and Other Funds: templates from expected to loaded, template version, and loading by fund type | All blocks on `tpt 1` |
+| Files and templates | Key figures, what was given to HK Finance (eFront template or GP template) and file quality for all files, then one section each for Fund of One and Other Funds: templates from expected to loaded, template version, and loading by fund type | All blocks on `tpt 1` |
 | Data items | Counts by data type and requirement, then every critical item with its full comment | Both blocks on `tpt 2` |
 
 Paste the pivot tables with their headings, `Row Labels` and Grand Total row and column; the Fund of One version table needs only its Count column. The key figures add both groups together. Each section has its own chart scale, so compare the numbers across sections, not the bar heights. The title comes from an optional `Enhanced title` row on `Settings`; without it the page uses "TPT Template – {period} Update". File completeness and accuracy use the same colour limits as the data items.
 
-**Checks** also compare the blocks: expected less missing, invalid and unsupported templates for each group; Fund of One plus other files against files received; files and templates given to HK Finance; each pivot table against its own totals and its group; and the quality percentages against the counts (accuracy is valid templates as a share of templates expected).
+**Checks** also compare the blocks: expected less missing, invalid and unsupported templates for each group; Fund of One plus other files against files received; files and templates given to HK Finance; eFront templates against those loaded, and GP templates against those not supported plus invalid; each pivot table against its own totals and its group; and the quality percentages against the counts (accuracy is valid templates as a share of templates expected).
 
 ## TPT Template enhanced page, version 2
 

@@ -106,12 +106,15 @@ tbody th { font-weight: 400; }
 .track i { background: var(--purple-80); }
 .tile .note { margin-top: auto; padding-top: 7px; font-size: 14px; line-height: 1.2; }
 /* Figures that cover every file, so they stay above the two groups. */
-.strip { display: flex; align-items: center; gap: 12px 30px; flex-wrap: wrap; margin-bottom: 14px; padding: 8px 20px;
+.strips { display: grid; grid-template-columns: auto 1fr; gap: 16px; margin-bottom: 14px; }
+.strip { display: flex; align-items: center; gap: 8px 26px; flex-wrap: wrap; padding: 8px 20px;
   border: 1px solid var(--line); border-left: 6px solid var(--gold); border-radius: 10px; font-size: 17px; }
+.yes { background: var(--purple); }
+.no { background: #c39a4e; }
+.strip i { width: 18px; height: 18px; border-radius: 4px; }
 .strip h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
 .strip > span { display: flex; align-items: center; gap: 9px; }
 .strip .chip { padding: 2px 12px; }
-.strip .note { margin-left: auto; }
 /* One section per group, built alike so they can be compared. */
 .groups { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
 .groups .panel { border-color: var(--accent); }
@@ -221,7 +224,7 @@ body.loaded.full .toolbar { display: none; }
 /* Small screens stack the sections and scroll. */
 @media screen and (max-width: 899px) {
   .groups { grid-template-columns: 1fr; }
-  .strip .note { margin-left: 0; }
+  .strips { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
   header { flex-wrap: wrap; }
   .views { order: 3; margin: 0; }
@@ -400,6 +403,8 @@ const FILES = {
   filesOther: ["No of Files from Other Funds", /^no of files from other/],
   templatesGiven: ["No of Template given to HK Finance", /^no of templates? given/],
   filesGiven: ["No of Files given to HK Finance", /^no of files given/],
+  efrontTemplates: ["eFront Template", /^efront templates?$/],
+  gpTemplates: ["GP Template", /^gp templates?$/],
 };
 // Rows needed from each of the two template blocks.
 const TEMPLATES = {
@@ -695,6 +700,9 @@ function findProblems({ period, files, groups, versionTables, loaded, rawQuality
     agree(n.filesFundOfOne + n.filesOther, n.filesReceived, "Fund of One files plus other files: files received"),
     agree(n.filesGiven, n.filesReceived, "Files given to HK Finance: files received"),
     agree(n.templatesGiven, n.expected - n.missing, "Templates given to HK Finance: expected less missing"),
+    agree(n.efrontTemplates + n.gpTemplates, n.templatesGiven, "eFront Template plus GP Template: templates given to HK Finance"),
+    agree(n.efrontTemplates, n.loaded, "eFront Template: templates loaded into eFront"),
+    agree(n.gpTemplates, n.unsupported + n.invalid, "GP Template: templates not supported plus invalid"),
     near(rawQuality.completeness, n.filesReceived, n.filesExpected, "Completeness"),
     near(rawQuality.accuracy, n.valid, n.expected, "Accuracy"),
     ...groupChecks,
@@ -929,14 +937,18 @@ function templateRiver(name, table, funds, width) {
   return chart + (assumed.length ? `<p class="note">Assumption: ${esc(assumed.join("; "))}, as the workbook does not give outcomes by version.</p>` : "");
 }
 
-/** Figures the sheet gives for all files together. */
+/** Figures the sheet gives for all files together: what HK Finance received, and the quality of the files. */
 function qualityStrip({ files, quality }) {
   const item = (name, value) => `<span>${name} ${value}</span>`;
-  const bold = (row) => `<b>${row.value}</b>`;
-  return `<section class="strip"><h2>${icon("award", 24)}All files</h2>
-    ${item("Given to HK Finance", `<span>${bold(files.filesGiven)} files, ${bold(files.templatesGiven)} templates</span>`)}
-    ${item("Completeness", chip(quality.completeness))}${item("Accuracy", chip(quality.accuracy))}${item("Timeliness", chip(quality.timeliness))}
-    <p class="note">${esc(quality.remarks)}</p></section>`;
+  const given = (tone, row, name, note = "") => `<span${row.remarks ? ` data-tip="${esc(row.remarks)}"` : ""}><i class="${tone}"></i><span><b>${row.value}</b> in ${name}${note}</span></span>`;
+  // Templates eFront cannot take, and invalid ones, go to HK Finance as the GP sent them.
+  const invalid = files.gpTemplates.value === files.unsupported.value + files.invalid.value && files.invalid.value;
+  return `<div class="strips"><section class="strip"><h2>${icon("document", 24)}Given to HK Finance</h2>
+      <span><span><b>${files.filesGiven.value}</b> files, <b>${files.templatesGiven.value}</b> templates:</span></span>
+      ${given("yes", files.efrontTemplates, "eFront template")}${given("no", files.gpTemplates, "GP template", invalid ? ` (incl. ${invalid} invalid)` : "")}</section>
+    <section class="strip"><h2>${icon("award", 24)}File quality</h2>
+      ${item("Completeness", chip(quality.completeness))}${item("Accuracy", chip(quality.accuracy))}
+      <span${quality.remarks ? ` data-tip="${esc(quality.remarks)}"` : ""}>Timeliness ${chip(quality.timeliness)}</span></section></div>`;
 }
 
 /** Say in words how many valid templates are loaded and which ones eFront does not support; held lists their fund types. */
